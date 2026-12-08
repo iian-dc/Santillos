@@ -159,7 +159,7 @@ onValue(ref(dbUbi,'ubicaciones'),snap=>{
 });
 onValue(ref(dbRepartidor,'pedidos_en_camino'),snap=>{ repartidorCache=snap.val()||{}; renderPedidos(); });
 async function obtenerDireccionPedido(p){
-  let dir = (p.cliente?.direccion||p.direccion||'').trim();
+  let dir = (p.direccionOriginal||p.cliente?.direccionOriginal||p.cliente?.direccion||p.direccion||'').trim();
   if(dir && dir!=='Sin dirección') return dir;
   let lat = p.cliente?.lat||p.lat||null; let lng = p.cliente?.lng||p.lng||null; let ip = p.ip||p.ipCliente||'';
   if((!lat||!lng) && ip && ubicacionesCache[ip]){ lat = ubicacionesCache[ip].lat; lng = ubicacionesCache[ip].lng; }
@@ -176,18 +176,30 @@ function obtenerCiudadPedido(p){
   let ciudad = p.ciudad||p.ciudadIP||'Dolores Hidalgo'; if(ciudad==='San Miguel de Allende' && lat) return 'Dolores Hidalgo'; return ciudad;
 }
 function obtenerDireccionMostrar(p){
+  // ARRIBA SIEMPRE LA DE GPS / ORIGINAL, nunca la corregida
+  let dirOriginal = (p.direccionOriginal||p.cliente?.direccionOriginal||'').trim();
+  if(dirOriginal && dirOriginal!=='Sin dirección'){
+    let refTxt = p.cliente?.referencia||p.referencia||'';
+    return refTxt ? dirOriginal+' "'+refTxt+'"' : dirOriginal;
+  }
+  // Si todavía no hay direccionOriginal guardada (pedidos viejos), usa la direccion actual como GPS
+  // y si hay corregida, esa NO se usa aquí, se muestra abajo en verde
   let dir = (p.cliente?.direccion||p.direccion||'').trim();
+  // Si hay corregida y la direccion actual ya es la corregida, no podemos recuperar la GPS vieja,
+  // en ese caso mostramos la direccion actual arriba y la corregida abajo también (para no perderla)
   if(dir && dir!=='Sin dirección'){ let refTxt = p.cliente?.referencia||p.referencia||''; return refTxt ? dir+' "'+refTxt+'"' : dir; }
   let refTxt = p.cliente?.referencia||p.referencia||''; let key = (p.cliente?.lat||p.lat||'')+','+(p.cliente?.lng||p.lng||'');
   if(direccionesCache[key]){ return refTxt ? direccionesCache[key]+' "'+refTxt+'"' : direccionesCache[key]; }
   obtenerDireccionPedido(p); return refTxt ? 'Buscando dirección... "'+refTxt+'"' : 'Buscando dirección...';
 }
 function direccionCorregidaMostrar(p){
+  // ABAJO EN VERDE: solo la que el cliente escribió manual
   let corr = (p.direccionCorregida||p.cliente?.direccionCorregida||'').trim();
-  let orig = (p.cliente?.direccion||p.direccion||'').trim();
-  // Solo muestra en verde si la corregida es diferente a la original
-  if(corr && corr!==orig) return corr;
-  return '';
+  if(!corr) return '';
+  // Si hay direccionOriginal y es igual a la corregida, no hay nada nuevo que mostrar
+  let orig = (p.direccionOriginal||p.cliente?.direccionOriginal||'').trim();
+  if(orig && orig===corr) return '';
+  return corr;
 }
 function estadoRepartidor(p){
   let r = repartidorCache[p.id];
@@ -236,8 +248,8 @@ window.cerrarModales=function(){document.querySelectorAll('.overlay-modal').forE
 window.abrirCliente=function(id){
   const p=pedidosCache.find(x=>x.id===id)||pedidosTodosCache.find(x=>x.id===id);if(!p)return;
   const nombre=p.cliente?.nombre||p.nombre||'Sin nombre'; const dir=obtenerDireccionMostrar(p); const tel=p.cliente?.telefono||p.telefono||''; const corr=direccionCorregidaMostrar(p);
-  let corrHtml = corr ? `<div class="modal-line" style="color:#16a34a;font-weight:700"><i class="fa-solid fa-circle-check"></i><div><b>Dirección corregida</b><br><span>${corr}</span></div></div>` : '';
-  document.getElementById('bodyCliente').innerHTML=`<div class="modal-line"><i class="fa-solid fa-user"></i><div><b>Nombre</b><br><span>${nombre}</span></div></div><div class="modal-line"><i class="fa-solid fa-location-dot"></i><div><b>Dirección</b><br><span>${dir}</span></div></div>${corrHtml}<div class="modal-line"><i class="fa-solid fa-phone"></i><div><b>Tel</b><br><span>${tel}</span></div></div><button class="btn-call" onclick="window.open('tel:${tel}')"><i class="fa-solid fa-phone"></i> Llamar</button>`;
+  let corrHtml = corr ? `<div class="modal-line" style="color:#16a34a;font-weight:700"><i class="fa-solid fa-circle-check"></i><div><b>Dirección corregida por el cliente</b><br><span>${corr}</span></div></div>` : '';
+  document.getElementById('bodyCliente').innerHTML=`<div class="modal-line"><i class="fa-solid fa-user"></i><div><b>Nombre</b><br><span>${nombre}</span></div></div><div class="modal-line"><i class="fa-solid fa-location-dot"></i><div><b>Dirección GPS</b><br><span>${dir}</span></div></div>${corrHtml}<div class="modal-line"><i class="fa-solid fa-phone"></i><div><b>Tel</b><br><span>${tel}</span></div></div><button class="btn-call" onclick="window.open('tel:${tel}')"><i class="fa-solid fa-phone"></i> Llamar</button>`;
   document.getElementById('modalCliente').classList.add('show');
 }
 window.abrirIP=function(id){
@@ -266,7 +278,7 @@ function renderPedidos(){
     const telefono=p.cliente?.telefono||p.telefono||'';
     const direccion=obtenerDireccionMostrar(p);
     const corr=direccionCorregidaMostrar(p);
-    const corrHtml = corr ? `<div class="col-sub-verde"><i class="fa-solid fa-circle-check"></i> Corregida: ${corr}</div>` : '';
+    const corrHtml = corr ? `<div class="col-sub-verde"><i class="fa-solid fa-circle-check"></i> Nueva: ${corr}</div>` : '';
     const fechaMostrar=p.fecha||new Date(obtenerInicioPedido(p)).toLocaleDateString();const horaMostrar=p.hora||new Date(obtenerInicioPedido(p)).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',hour12:true});
     const esNuevo=nuevosIds.has(p.id);
     const estRep=estadoRepartidor(p);
@@ -295,6 +307,7 @@ function renderPedidos(){
 async function enviarARepartidor(pedido){
   try{
     const dirMostrar = obtenerDireccionMostrar(pedido);
+    const corr = direccionCorregidaMostrar(pedido);
     const payload = {
       id: pedido.id,
       numero: pedido.numero || `ST-${String(pedido.correlativo||0).padStart(4,'0')}`,
@@ -303,6 +316,8 @@ async function enviarARepartidor(pedido){
       nombre: pedido.cliente?.nombre||pedido.nombre||'',
       telefono: pedido.cliente?.telefono||pedido.telefono||'',
       direccion: dirMostrar,
+      direccionOriginal: dirMostrar,
+      direccionCorregida: corr||'',
       referencia: pedido.cliente?.referencia||pedido.referencia||'',
       lat: pedido.cliente?.lat||pedido.lat||null,
       lng: pedido.cliente?.lng||pedido.lng||null,

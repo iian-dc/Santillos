@@ -92,10 +92,10 @@ body{background:#0f0f0f;color:#fff;max-width:500px;margin:0 auto;padding:20px 16
 </div>
 <div class="card" id="cardTimeline">
 <div class="timeline-title">Estado en tiempo real</div>
-<div class="step active" id="stepRecibido">
+<div class="step" id="stepAceptado">
 <div class="step-line"></div>
-<div class="step-icon"><i class="fa-solid fa-file-lines"></i></div>
-<div class="step-info"><b>Pedido Recibido</b><span>Hemos recibido tu orden</span></div>
+<div class="step-icon"><i class="fa-solid fa-check"></i></div>
+<div class="step-info"><b>Pedido Aceptado</b><span>El restaurante aceptó tu pedido</span></div>
 </div>
 <div class="step" id="stepPreparando">
 <div class="step-line"></div>
@@ -182,11 +182,9 @@ dbUbi.ref('ubicaciones').orderByChild('timestamp').limitToLast(1).once('value').
 let html='';
 if(data.productos){Object.values(data.productos).forEach(p=>{html+='<div class="prod"><span>'+p.nombre+' x'+(p.cant||p.cantidad||1)+'</span><span>$'+(Number(p.precio||0)*Number(p.cant||p.cantidad||1))+'</span></div>';});}
 document.getElementById('listaProductos').innerHTML=html||'<div class="prod"><span>Producto</span><span>--</span></div>';
-actualizarEstado(data.estado||'pendiente');
+actualizarEstado(data.estado||'pendiente', data.estadoCliente||null);
 }
-// MODAL DIRECCION INCORRECTA
 function revisarBotonDir(){
-  // Si ya corrigió una vez, no vuelve a aparecer el botón
   if(localStorage.getItem('santillos_dir_corregida_'+pedidoId)==='1'){document.getElementById('btnDirIncorrecta').style.display='none';}
 }
 revisarBotonDir();
@@ -198,7 +196,6 @@ function cambiarOpcionDir(){
   if(sel){sel.closest('.opcion-dir').classList.add('selected');}
   let val=sel?sel.value:'';
   let input=document.getElementById('inputNuevaDir');
-  // Si es "Mi dirección es otra" o "Otro", abre el texto para escribir
   if(val==='Mi dirección es otra'||val==='Otro'){input.classList.add('show');input.focus();}
   else{input.classList.remove('show');}
 }
@@ -207,16 +204,12 @@ function guardarDireccionCorregida(){
   if(!sel){alert('Selecciona una opción');return;}
   let motivo=sel.value;
   let nuevaDir=document.getElementById('inputNuevaDir').value.trim();
-  // Si eligió escribir otra, tiene que escribirla
   if((motivo==='Mi dirección es otra'||motivo==='Otro') && !nuevaDir){alert('Escribe tu dirección correcta');document.getElementById('inputNuevaDir').focus();return;}
   let direccionFinal=nuevaDir||direccionActual;
-  // Guarda en Firebase para que el restaurante vea la corrección
   if(pedidoId){
     dbPedidos.ref('pedidos/'+pedidoId).update({direccion:direccionFinal,'cliente/direccion':direccionFinal,correccionDireccion:motivo,direccionCorregida:direccionFinal,fechaCorreccion:new Date().toISOString()}).catch(()=>{});
   }
-  // Guarda local para que no vuelva a aparecer el botón
   try{localStorage.setItem('santillos_dir_corregida_'+pedidoId,'1');localStorage.setItem('santillos_cliente',JSON.stringify({...JSON.parse(localStorage.getItem('santillos_cliente')||'{}'),direccion:direccionFinal}));}catch(e){}
-  // Actualiza lo que se ve
   direccionActual=direccionFinal;
   let texto=direccionFinal;
   if(referenciaActual){texto=texto?texto+' "'+referenciaActual+'"':'"'+referenciaActual+'"';}
@@ -225,18 +218,65 @@ function guardarDireccionCorregida(){
   cerrarModalDir();
 }
 let yaMostroEntregado=false;
-function actualizarEstado(estado){
-const badge=document.getElementById('badgeEstado');
-estado=(estado||'pendiente').toLowerCase().trim();
-if(estado==='entregado'){if(yaMostroEntregado)return;yaMostroEntregado=true;document.getElementById('headerNormal').style.display='none';document.getElementById('cardResumen').style.display='none';document.getElementById('cardTimeline').style.display='none';document.getElementById('btnsContainer').style.display='none';document.getElementById('vistaEntregado').style.display='block';document.getElementById('vistaEntregado').classList.add('show');lanzarConfetiEntregado();localStorage.removeItem('santillos_ultimo_pedido_id');return;}
-document.getElementById('headerNormal').style.display='block';document.getElementById('cardResumen').style.display='block';document.getElementById('cardTimeline').style.display='block';document.getElementById('vistaEntregado').classList.remove('show');document.getElementById('vistaEntregado').style.display='none';document.getElementById('btnsContainer').style.display='flex';document.getElementById('btnLlamar').style.display='flex';
-document.querySelectorAll('.step').forEach(s=>s.classList.remove('active'));document.getElementById('stepRecibido').classList.add('active');badge.innerText='PENDIENTE';badge.className='badge';
-if(estado==='pendiente'||estado==='nuevo'||estado===''){badge.innerText='PENDIENTE';return;}
-if(estado==='aceptado'||estado==='recibido'){badge.innerText='PEDIDO RECIBIDO';badge.className='badge recibido';return;}
-if(estado==='preparando'){document.getElementById('stepRecibido').classList.add('active');document.getElementById('stepPreparando').classList.add('active');badge.innerText='PREPARANDO';badge.className='badge preparando';return;}
-if(estado==='listo'||estado==='esta_listo'){document.getElementById('stepRecibido').classList.add('active');document.getElementById('stepPreparando').classList.add('active');badge.innerText='¡ESTÁ LISTO!';badge.className='badge listo';return;}
-if(estado==='en_camino'||estado==='en camino'||estado==='camino'){document.getElementById('stepRecibido').classList.add('active');document.getElementById('stepPreparando').classList.add('active');document.getElementById('stepCamino').classList.add('active');badge.innerText='EN CAMINO';badge.className='badge camino';return;}
-if(estado==='cancelado'){badge.innerText='CANCELADO';badge.className='badge cancelado';return;}
+let ultimoEstadoCliente='pendiente';
+function actualizarEstado(estado, estadoCliente){
+  const badge=document.getElementById('badgeEstado');
+  estado=(estado||'pendiente').toLowerCase().trim();
+  // Estado que ve el cliente: si Admin puso "listo", el cliente sigue viendo "preparando"
+  // "listo" solo es para el repartidor, no para el cliente
+  let estadoParaCliente = estado;
+  if(estado==='listo'||estado==='esta_listo'){ estadoParaCliente='preparando'; }
+  if(estadoCliente){ estadoParaCliente=estadoCliente; }
+  // Si viene de repartidor en_camino, ese sí lo ve el cliente
+  if(estado==='en_camino'||estado==='en camino'||estado==='camino'){ estadoParaCliente='en_camino'; }
+
+  if(estado==='entregado'||estadoParaCliente==='entregado'){
+    if(yaMostroEntregado) return;
+    yaMostroEntregado=true;
+    document.getElementById('headerNormal').style.display='none';
+    document.getElementById('cardResumen').style.display='none';
+    document.getElementById('cardTimeline').style.display='none';
+    document.getElementById('btnsContainer').style.display='none';
+    document.getElementById('vistaEntregado').style.display='block';
+    document.getElementById('vistaEntregado').classList.add('show');
+    lanzarConfetiEntregado();
+    localStorage.removeItem('santillos_ultimo_pedido_id');
+    return;
+  }
+
+  document.getElementById('headerNormal').style.display='block';
+  document.getElementById('cardResumen').style.display='block';
+  document.getElementById('cardTimeline').style.display='block';
+  document.getElementById('vistaEntregado').classList.remove('show');
+  document.getElementById('vistaEntregado').style.display='none';
+  document.getElementById('btnsContainer').style.display='flex';
+  document.getElementById('btnLlamar').style.display='flex';
+
+  document.querySelectorAll('.step').forEach(s=>s.classList.remove('active'));
+  badge.innerText='PENDIENTE'; badge.className='badge';
+  ultimoEstadoCliente=estadoParaCliente;
+
+  if(estadoParaCliente==='pendiente'||estadoParaCliente==='nuevo'||estadoParaCliente===''){
+    badge.innerText='PENDIENTE'; return;
+  }
+  if(estadoParaCliente==='aceptado'||estadoParaCliente==='recibido'){
+    document.getElementById('stepAceptado').classList.add('active');
+    badge.innerText='PEDIDO ACEPTADO'; badge.className='badge recibido'; return;
+  }
+  if(estadoParaCliente==='preparando'){
+    document.getElementById('stepAceptado').classList.add('active');
+    document.getElementById('stepPreparando').classList.add('active');
+    badge.innerText='PREPARANDO'; badge.className='badge preparando'; return;
+  }
+  if(estadoParaCliente==='en_camino'||estadoParaCliente==='en camino'||estadoParaCliente==='camino'){
+    document.getElementById('stepAceptado').classList.add('active');
+    document.getElementById('stepPreparando').classList.add('active');
+    document.getElementById('stepCamino').classList.add('active');
+    badge.innerText='EN CAMINO'; badge.className='badge camino'; return;
+  }
+  if(estadoParaCliente==='cancelado'){
+    badge.innerText='CANCELADO'; badge.className='badge cancelado'; return;
+  }
 }
 if(pedidoId){
 dbPedidos.ref('pedidos/'+pedidoId).on('value',snap=>{if(snap.exists()){pintarPedido(snap.val());}else{dbHist.ref('historial_entregados/'+pedidoId).once('value').then(h=>{if(h.exists()){actualizarEstado('entregado');if(pedidoLocal)pintarPedido({...pedidoLocal,estado:'entregado'});else pintarPedido(h.val());}else if(pedidoLocal){pintarPedido(pedidoLocal);}});}});

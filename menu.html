@@ -16,12 +16,11 @@ body{background:#0f0f0f;color:#fff;padding-bottom:100px;max-width:500px;margin:0
 .header-content{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;padding-top:20px}
 .status-neon{position:absolute;top:14px;right:14px;background:rgba(0,0,0,0.6);border:1.5px solid #22c55e;color:#fff;padding:6px 14px;border-radius:20px;font-size:11px;font-weight:900;display:flex;align-items:center;gap:6px;box-shadow:0 0 12px #22c55e;animation:neonZoom 2s infinite ease-in-out;z-index:3}
 @keyframes neonZoom{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
-/* CORAZONCITO LIKE - ARRIBA A LA IZQUIERDA */
 .like-btn{position:absolute;top:14px;left:14px;z-index:3;background:rgba(0,0,0,0.6);border:1.5px solid rgba(255,255,255,0.35);color:#fff;border-radius:20px;padding:6px 12px;display:flex;align-items:center;gap:6px;font-size:12px;font-weight:900;cursor:pointer;backdrop-filter:blur(4px)}
 .like-btn i{font-size:16px;animation:latido 1.2s infinite ease-in-out}
 @keyframes latido{0%,100%{transform:scale(1)}25%{transform:scale(1.25)}40%{transform:scale(1.05)}60%{transform:scale(1.25)}}
-.like-btn.liked{border-color:#ff2e2e;box-shadow:0 0 12px #ff2e2e}
-.like-btn.liked i{color:#ff2e2e}
+.like-btn.liked{border-color:#ff2e2e;box-shadow:0 0 12px #ff2e2e;background:rgba(255,46,46,0.25)}
+.like-btn.liked i{color:#ff2e2e !important}
 .like-btn:not(.liked) i{color:#fff}
 .like-count{min-width:16px;text-align:center}
 .logo-circle{width:110px;height:110px;background:#5e0a28;border-radius:50%;border:3px solid #fff;display:flex;align-items:center;justify-content:center;overflow:hidden;font-size:52px;font-weight:900;color:#fff}
@@ -85,7 +84,7 @@ body{background:#0f0f0f;color:#fff;padding-bottom:100px;max-width:500px;margin:0
 /* SANTILLOS-MENU
    categorias -> categorias
    productos  -> productos
-   likes      -> likes (carpeta nueva abajo de productos, cuenta los likes)
+   like       -> like (carpeta nueva abajo de productos)
    portada    -> config/portada, portada, fotos/portada
    perfil     -> config/logo, perfil, logo, fotoPerfil, fotos/perfil
 */
@@ -136,6 +135,7 @@ let carrito={};
 let cantidades={};
 let productosCrudos={};
 let miLike=false;
+let likeTotal=0;
 
 try{ carrito = JSON.parse(localStorage.getItem('santillos_carrito_v3')|| localStorage.getItem('santillos_carrito')||'{}'); }catch(e){ carrito={}; }
 try{ cantidades = JSON.parse(localStorage.getItem('santillos_cantidades_v3')|| localStorage.getItem('santillos_cantidades')||'{}'); }catch(e){ cantidades={}; }
@@ -209,32 +209,63 @@ async function verificarEnRegistro(){
 
 iniciarBloqueoTiempoReal();
 
-// LIKE EN TIEMPO REAL - santillos-menu / likes
-function pintarLike(total){
-  document.getElementById('likeCount').innerText = total;
+// LIKE EN TIEMPO REAL - santillos-menu / like
+function pintarLike(){
+  document.getElementById('likeCount').innerText = likeTotal;
   let btn = document.getElementById('likeBtn');
   if(miLike){ btn.classList.add('liked'); }
   else { btn.classList.remove('liked'); }
 }
-dbMenu.ref('likes').on('value', snap=>{
-  let total = 0;
+function procesarLikeSnap(snap){
+  if(!snap.exists()){ return; }
   let val = snap.val()||{};
-  total = Object.keys(val).length;
-  miLike = !!val[sessionId];
-  pintarLike(total);
+  // Si es {total: 5} lo usa, si es {sess_123:true} cuenta las llaves
+  if(typeof val.total === 'number'){
+    likeTotal = val.total;
+    miLike = !!val[sessionId];
+  } else {
+    // Quita la llave total si existe para no contarla
+    let keys = Object.keys(val).filter(k=>k!=='total');
+    likeTotal = keys.length;
+    miLike = !!val[sessionId];
+  }
+  pintarLike();
+}
+// Escucha la carpeta "like" - esta es la buena
+dbMenu.ref('like').on('value', procesarLikeSnap, function(err){
+  console.log('ERROR LIKE:', err.message);
+  alert('No se pudo guardar el like, revisa las Reglas de like en Firebase: ' + err.message);
+});
+// Por compatibilidad, también escucha "likes" si ya la tenías
+dbMenu.ref('likes').on('value', function(snap){
+  if(snap.exists() && Object.keys(snap.val()||{}).length>0) procesarLikeSnap(snap);
 });
 window.toggleLike = function(){
-  // Cada cliente 1 like, si le pica otra vez lo quita
-  if(miLike){
-    dbMenu.ref('likes/'+sessionId).remove();
-    miLike = false;
-  } else {
-    dbMenu.ref('likes/'+sessionId).set({ fecha: new Date().toISOString(), session: sessionId });
-    miLike = true;
-  }
+  // Se pone rojo al instante, aunque Firebase tarde un poquito
+  miLike = !miLike;
+  likeTotal = miLike ? likeTotal + 1 : Math.max(0, likeTotal - 1);
+  pintarLike();
   let btn = document.getElementById('likeBtn');
-  if(btn){ btn.style.transform='scale(1.3)'; setTimeout(()=>{ btn.style.transform='scale(1)'; },150); }
+  if(btn){ btn.style.transform='scale(1.4)'; setTimeout(()=>{ btn.style.transform='scale(1)'; },180); }
+
+  // Guarda / quita en santillos-menu / like / sess_xxx
+  if(miLike){
+    dbMenu.ref('like/'+sessionId).set({ fecha: new Date().toISOString(), session: sessionId }).catch(function(e){
+      alert('Firebase bloqueó el like, revisa Reglas de like: ' + e.message);
+      miLike = false; likeTotal = Math.max(0, likeTotal - 1); pintarLike();
+    });
+    // También lo guarda en "likes" para que no se pierda si ya usabas ese nombre
+    dbMenu.ref('likes/'+sessionId).set({ fecha: new Date().toISOString(), session: sessionId }).catch(function(){});
+  } else {
+    dbMenu.ref('like/'+sessionId).remove().catch(function(e){
+      alert('Firebase bloqueó quitar el like: ' + e.message);
+    });
+    dbMenu.ref('likes/'+sessionId).remove().catch(function(){});
+  }
+  // Respaldo local para que no se pierda si recarga
+  try{ localStorage.setItem('santillos_mi_like', miLike ? '1' : '0'); }catch(e){}
 };
+try{ if(localStorage.getItem('santillos_mi_like')==='1'){ miLike=true; pintarLike(); } }catch(e){}
 
 function renderCategorias(){
  const d=document.getElementById('categorias');

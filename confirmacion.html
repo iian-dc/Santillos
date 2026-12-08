@@ -36,6 +36,8 @@ body{background:#0f0f0f;color:#fff;max-width:500px;margin:0 auto;padding:20px 16
 .envio-free{color:#22c55e!important;font-weight:800}
 .direccion{margin-top:14px;padding-top:12px;border-top:1px solid #2a2a2a;font-size:12px;color:#aaa;display:flex;gap:8px;align-items:flex-start;line-height:1.4}
 .direccion i{color:#22c55e;margin-top:2px;font-size:13px}
+.direccion-txt{flex:1}
+.btn-dir-incorrecta{background:#22c55e;color:#fff;border:none;padding:5px 10px;border-radius:20px;font-size:10px;font-weight:800;cursor:pointer;white-space:nowrap;flex-shrink:0}
 .timeline-title{font-size:14px;font-weight:800;margin-bottom:18px}
 .step{display:flex;gap:12px;position:relative;padding-bottom:22px}
 .step:last-child{padding-bottom:0}
@@ -57,6 +59,18 @@ body{background:#0f0f0f;color:#fff;max-width:500px;margin:0 auto;padding:20px 16
 .text-disfruta{margin-top:18px;font-size:22px;font-weight:800;color:#fff}
 .sub-disfruta{margin-top:6px;font-size:13px;color:#aaa}
 .btn-nuevo-pedido{width:100%;background:#fff;color:#111;border:none;padding:16px;border-radius:16px;font-weight:900;font-size:15px;margin-top:20px;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;text-decoration:none}
+.modal-dir{position:fixed;inset:0;background:rgba(0,0,0,0.75);backdrop-filter:blur(6px);z-index:9999;display:none;align-items:center;justify-content:center;padding:20px}
+.modal-dir.show{display:flex}
+.modal-dir-card{background:#1e1e1e;border:1px solid #2a2a2a;border-radius:22px;padding:22px;width:100%;max-width:340px;text-align:left;animation:pop 0.25s ease}
+.modal-dir-card h3{font-size:16px;font-weight:800;margin-bottom:4px}
+.modal-dir-card p{font-size:12px;color:#aaa;margin-bottom:14px}
+.opcion-dir{display:flex;gap:10px;align-items:center;background:#2a2a2a;border:1px solid #333;border-radius:12px;padding:12px;margin-bottom:8px;cursor:pointer;font-size:13px;font-weight:600}
+.opcion-dir.selected{border-color:#22c55e;background:#1a2f1a}
+.opcion-dir input{accent-color:#22c55e}
+.input-dir{width:100%;background:#232323;border:1.5px solid #333;border-radius:12px;padding:12px;color:#fff;font-size:13px;outline:none;margin-top:6px;display:none}
+.input-dir.show{display:block}
+.btn-guardar-dir{width:100%;background:#22c55e;color:#fff;border:none;padding:13px;border-radius:14px;font-weight:800;font-size:14px;cursor:pointer;margin-top:14px}
+.btn-cerrar-dir{width:100%;background:transparent;color:#aaa;border:none;padding:10px;font-size:12px;cursor:pointer;margin-top:4px}
 </style>
 </head>
 <body>
@@ -74,7 +88,7 @@ body{background:#0f0f0f;color:#fff;max-width:500px;margin:0 auto;padding:20px 16
 <div class="row"><span>Subtotal</span><span id="subtotal">--</span></div>
 <div class="row"><span>Envío</span><span id="envio" class="envio-free">--</span></div>
 <div class="row total"><span>Total</span><span id="total">--</span></div>
-<div class="direccion"><i class="fa-solid fa-location-dot"></i><span id="direccionTxt">--</span></div>
+<div class="direccion"><i class="fa-solid fa-location-dot"></i><span class="direccion-txt" id="direccionTxt">--</span><button class="btn-dir-incorrecta" id="btnDirIncorrecta" onclick="abrirModalDir()">Dirección incorrecta</button></div>
 </div>
 <div class="card" id="cardTimeline">
 <div class="timeline-title">Estado en tiempo real</div>
@@ -109,6 +123,18 @@ body{background:#0f0f0f;color:#fff;max-width:500px;margin:0 auto;padding:20px 16
 <a href="menu.html" class="btn btn-gray" id="btnNuevo"><i class="fa-solid fa-rotate"></i> Nuevo pedido</a>
 <a href="tel:+5210000000000" class="btn btn-purple" id="btnLlamar"><i class="fa-solid fa-phone"></i> Llamar restaurante</a>
 </div>
+<div class="modal-dir" id="modalDir" onclick="cerrarModalDir()">
+<div class="modal-dir-card" onclick="event.stopPropagation()">
+<h3>¿Tu dirección es incorrecta?</h3>
+<p>Selecciona una opción para corregirla:</p>
+<label class="opcion-dir"><input type="radio" name="opcionDir" value="La dirección no coincide" onchange="cambiarOpcionDir()"> La dirección no coincide</label>
+<label class="opcion-dir"><input type="radio" name="opcionDir" value="Mi dirección es otra" onchange="cambiarOpcionDir()"> Mi dirección es otra</label>
+<label class="opcion-dir"><input type="radio" name="opcionDir" value="Otro" onchange="cambiarOpcionDir()"> Otro</label>
+<input type="text" id="inputNuevaDir" class="input-dir" placeholder="Escribe tu dirección correcta...">
+<button class="btn-guardar-dir" onclick="guardarDireccionCorregida()">Guardar</button>
+<button class="btn-cerrar-dir" onclick="cerrarModalDir()">Cancelar</button>
+</div>
+</div>
 <script>
 const firebaseConfigPedidos={apiKey:"AIzaSyC0Y1TKsFWX-byB6ws_m2ldJ0P7Gs8k4N4",authDomain:"santillos-pedidos.firebaseapp.com",databaseURL:"https://santillos-pedidos-default-rtdb.firebaseio.com",projectId:"santillos-pedidos",storageBucket:"santillos-pedidos.firebasestorage.app",messagingSenderId:"341477805263",appId:"1:341477805263:web:b86bc36da92854650afbba"};
 const configRepartidor={apiKey:"AIzaSyDQ0SPfwvP_T06wcEXla2UW_SP8CcGYbjI",authDomain:"santillos-repartidor.firebaseapp.com",databaseURL:"https://santillos-repartidor-default-rtdb.firebaseio.com",projectId:"santillos-repartidor"};
@@ -127,6 +153,7 @@ const urlParams=new URLSearchParams(window.location.search);
 if(urlParams.get('id'))pedidoId=urlParams.get('id');
 let pedidoLocal=null;
 try{pedidoLocal=JSON.parse(localStorage.getItem('santillos_ultimo_pedido')||'null');}catch(e){}
+let direccionActual=''; let referenciaActual='';
 function lanzarConfeti(){var duration=3000;var end=Date.now()+duration;(function frame(){confetti({particleCount:4,angle:60,spread:65,origin:{x:0},colors:['#22c55e','#5e0a28','#ffffff','#facc15']});confetti({particleCount:4,angle:120,spread:65,origin:{x:1},colors:['#22c55e','#5e0a28','#ffffff','#facc15']});if(Date.now()<end)requestAnimationFrame(frame);}());}
 function lanzarConfetiEntregado(){var duration=4500;var end=Date.now()+duration;(function frame(){confetti({particleCount:6,angle:60,spread:70,origin:{x:0},colors:['#22c55e','#ffffff','#facc15']});confetti({particleCount:6,angle:120,spread:70,origin:{x:1},colors:['#22c55e','#ffffff','#facc15']});confetti({particleCount:2,angle:90,spread:80,origin:{x:0.5,y:0.6},colors:['#22c55e']});if(Date.now()<end)requestAnimationFrame(frame);}());}
 setTimeout(lanzarConfeti,300);
@@ -144,7 +171,8 @@ let dir=(data.cliente?.direccion||data.direccion||'').trim();
 let ref=(data.cliente?.referencia||data.referencia||'').trim();
 let latP=data.cliente?.lat||data.lat||null;
 let lngP=data.cliente?.lng||data.lng||null;
-function mostrarDireccion(direccionFinal){let texto=direccionFinal||'';if(ref){texto=texto?texto+' "'+ref+'"':'"'+ref+'"';}document.getElementById('direccionTxt').innerText=texto||'--';}
+direccionActual=dir; referenciaActual=ref;
+function mostrarDireccion(direccionFinal){direccionActual=direccionFinal||'';let texto=direccionFinal||'';if(ref){texto=texto?texto+' "'+ref+'"':'"'+ref+'"';}document.getElementById('direccionTxt').innerText=texto||'--';}
 if(dir){mostrarDireccion(dir);}
 else if(latP&&lngP){convertirLatLngADireccion(latP,lngP,mostrarDireccion);}
 else{
@@ -155,6 +183,46 @@ let html='';
 if(data.productos){Object.values(data.productos).forEach(p=>{html+='<div class="prod"><span>'+p.nombre+' x'+(p.cant||p.cantidad||1)+'</span><span>$'+(Number(p.precio||0)*Number(p.cant||p.cantidad||1))+'</span></div>';});}
 document.getElementById('listaProductos').innerHTML=html||'<div class="prod"><span>Producto</span><span>--</span></div>';
 actualizarEstado(data.estado||'pendiente');
+}
+// MODAL DIRECCION INCORRECTA
+function revisarBotonDir(){
+  // Si ya corrigió una vez, no vuelve a aparecer el botón
+  if(localStorage.getItem('santillos_dir_corregida_'+pedidoId)==='1'){document.getElementById('btnDirIncorrecta').style.display='none';}
+}
+revisarBotonDir();
+function abrirModalDir(){document.getElementById('modalDir').classList.add('show');}
+function cerrarModalDir(){document.getElementById('modalDir').classList.remove('show');}
+function cambiarOpcionDir(){
+  let sel=document.querySelector('input[name="opcionDir"]:checked');
+  document.querySelectorAll('.opcion-dir').forEach(l=>l.classList.remove('selected'));
+  if(sel){sel.closest('.opcion-dir').classList.add('selected');}
+  let val=sel?sel.value:'';
+  let input=document.getElementById('inputNuevaDir');
+  // Si es "Mi dirección es otra" o "Otro", abre el texto para escribir
+  if(val==='Mi dirección es otra'||val==='Otro'){input.classList.add('show');input.focus();}
+  else{input.classList.remove('show');}
+}
+function guardarDireccionCorregida(){
+  let sel=document.querySelector('input[name="opcionDir"]:checked');
+  if(!sel){alert('Selecciona una opción');return;}
+  let motivo=sel.value;
+  let nuevaDir=document.getElementById('inputNuevaDir').value.trim();
+  // Si eligió escribir otra, tiene que escribirla
+  if((motivo==='Mi dirección es otra'||motivo==='Otro') && !nuevaDir){alert('Escribe tu dirección correcta');document.getElementById('inputNuevaDir').focus();return;}
+  let direccionFinal=nuevaDir||direccionActual;
+  // Guarda en Firebase para que el restaurante vea la corrección
+  if(pedidoId){
+    dbPedidos.ref('pedidos/'+pedidoId).update({direccion:direccionFinal,'cliente/direccion':direccionFinal,correccionDireccion:motivo,direccionCorregida:direccionFinal,fechaCorreccion:new Date().toISOString()}).catch(()=>{});
+  }
+  // Guarda local para que no vuelva a aparecer el botón
+  try{localStorage.setItem('santillos_dir_corregida_'+pedidoId,'1');localStorage.setItem('santillos_cliente',JSON.stringify({...JSON.parse(localStorage.getItem('santillos_cliente')||'{}'),direccion:direccionFinal}));}catch(e){}
+  // Actualiza lo que se ve
+  direccionActual=direccionFinal;
+  let texto=direccionFinal;
+  if(referenciaActual){texto=texto?texto+' "'+referenciaActual+'"':'"'+referenciaActual+'"';}
+  document.getElementById('direccionTxt').innerText=texto;
+  document.getElementById('btnDirIncorrecta').style.display='none';
+  cerrarModalDir();
 }
 let yaMostroEntregado=false;
 function actualizarEstado(estado){

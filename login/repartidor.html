@@ -12,9 +12,11 @@
 body{background:#f7f3f6;color:#222;min-height:100vh;display:flex}
 .sidebar{width:260px;background:#5e0a28;position:fixed;left:0;top:0;bottom:0;z-index:100;transition:0.3s;display:flex;flex-direction:column;flex-shrink:0}
 .sidebar-header{padding:20px;display:flex;align-items:center;gap:10px;border-bottom:1px solid rgba(255,255,255,0.1)}
-.logo-circle{width:40px;height:40px;background:#fff;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:900;color:#5e0a28}
-.logo-text{color:#fff;font-weight:800;font-size:14px;line-height:1.1}
-.logo-text span{display:block;font-size:9px;color:rgba(255,255,255,0.6);font-weight:600}
+.logo-area{line-height:1}
+.logo-area h1{color:#fff;font-size:28px;font-weight:900;letter-spacing:-1px;display:flex;align-items:center}
+.logo-area h1 span{position:relative}
+.logo-area h1 span::after{content:'';width:10px;height:10px;background:#ffc300;border-radius:50%;position:absolute;top:-2px;right:-12px}
+.logo-area p{color:#fff;font-size:10px;font-weight:400;margin-top:2px;margin-left:2px}
 .sidebar-menu{flex:1;padding:12px 10px;overflow-y:auto}
 .menu-title{font-size:9px;color:rgba(255,255,255,0.5);font-weight:800;letter-spacing:1px;margin:14px 10px 6px}
 .menu-item{display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:12px;color:#fff;font-size:12.5px;font-weight:600;cursor:pointer;margin-bottom:3px}
@@ -28,36 +30,33 @@ body{background:#f7f3f6;color:#222;min-height:100vh;display:flex}
 .topbar{background:#5c0f2a;height:64px;display:flex;align-items:center;justify-content:space-between;padding:0 14px;position:sticky;top:0;z-index:50}
 .topbar-left{display:flex;align-items:center;gap:10px}
 .btn-menu{display:none;background:rgba(255,255,255,0.15);color:#fff;border:none;width:36px;height:36px;border-radius:10px;cursor:pointer}
-.logo-area{line-height:1}
-.logo-area h1{color:#fff;font-size:22px;font-weight:900;letter-spacing:-1px;display:flex;align-items:center}
-.logo-area h1 span{position:relative}
-.logo-area h1 span::after{content:'';width:8px;height:8px;background:#ffc300;border-radius:50%;position:absolute;top:-2px;right:-10px}
-.logo-area p{color:#fff;font-size:10px;font-weight:400;margin-top:0px;margin-left:2px}
+.topbar-title{color:#fff;font-size:16px;font-weight:800}
 .topbar-right{display:flex;align-items:center;gap:10px}
 .online-pill{border:1.5px solid rgba(255,255,255,0.4);border-radius:30px;padding:6px 12px;display:flex;align-items:center;gap:6px;color:#fff;font-size:12px;font-weight:600}
 .online-pill .dot{width:14px;height:14px;background:#22c55e;border-radius:50%;display:inline-block;box-shadow:0 0 0 3px rgba(34,197,94,0.2)}
 .btn-logout{background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.2);color:#fff;padding:7px 14px;border-radius:30px;font-size:11px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:6px}
-.wrap{padding:12px;max-width:1100px;margin:0 auto;display:grid;grid-template-columns:1fr;gap:12px}
-@media(min-width:768px){ .wrap{grid-template-columns:1fr 1fr; padding:18px} }
-@media(min-width:1100px){ .wrap{grid-template-columns:1fr 1fr} }
-.card{background:#fff;border-radius:18px;padding:10px 12px;box-shadow:0 3px 14px rgba(0,0,0,0.06);border:1px solid #f0e6ec;transition:all 0.3s;height:fit-content}
+.wrap{padding:14px;max-width:100%;margin:0 auto;display:flex;flex-direction:column;gap:14px;width:100%}
+.card{background:#fff;border-radius:18px;padding:14px 16px;box-shadow:0 3px 14px rgba(0,0,0,0.06);border:1px solid #f0e6ec;transition:all 0.3s;width:100%}
 .card.nuevo{border:2px solid #00ff88;box-shadow:0 0 0 4px rgba(0,255,136,0.15),0 6px 18px rgba(0,0,0,0.08);animation:neon 1.2s infinite}
 @keyframes neon{0%,100%{box-shadow:0 0 0 4px rgba(0,255,136,0.15)}50%{box-shadow:0 0 0 7px rgba(0,255,136,0.25)}}
-.card-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.card-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px}
 .pedido-badge{background:#5c0f2a;color:#fff;border-radius:30px;padding:6px 12px;font-weight:700;font-size:12px}
 .meta-head{display:flex;align-items:center;gap:8px;color:#5c0f2a;font-size:11px;font-weight:600}
 .sep{width:1px;height:14px;background:#ddd}
+.card-body{display:grid;grid-template-columns:1.2fr 1fr 0.9fr;gap:16px}
+.col-rep{border-right:1px solid #f0e6ec;padding-right:14px}
+.col-rep:last-child{border-right:none;padding-right:0}
 .client-box{background:#faf6f8;border-radius:14px;padding:8px 10px;display:flex;align-items:center;gap:10px;position:relative}
 .client-icon{width:40px;height:40px;background:#5c0f2a;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-size:16px;flex-shrink:0}
 .client-info{flex:1;min-width:0}
 .client-info small{color:#5c0f2a;font-size:10px;font-weight:600}
-.client-info b{font-size:13px;color:#111;display:block;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.client-info b{font-size:13px;color:#111;display:block;margin-top:1px}
 .client-info span{font-size:11px;color:#555;display:flex;align-items:center;gap:4px;margin-top:1px}
 .btn-call{width:38px;height:38px;border-radius:50%;background:#22c55e;color:#fff;border:none;display:flex;align-items:center;justify-content:center;font-size:16px;cursor:pointer;flex-shrink:0;box-shadow:0 2px 8px rgba(34,197,94,0.3)}
-.section-title{display:flex;justify-content:space-between;align-items:center;margin:12px 2px 6px}
+.section-title{display:flex;justify-content:space-between;align-items:center;margin:0 0 6px}
 .section-title h3{color:#5c0f2a;font-size:13px;font-weight:800}
 .count-pill{background:#faf6f8;border-radius:20px;padding:4px 10px;font-size:10px;color:#5c0f2a;font-weight:600;display:flex;align-items:center;gap:4px}
-.prod-list{display:flex;flex-direction:column;max-height:130px;overflow-y:auto;padding-right:4px}
+.prod-list{display:flex;flex-direction:column;max-height:150px;overflow-y:auto;padding-right:4px}
 .prod-item{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid #f1e8ef}
 .prod-item:last-child{border:none}
 .prod-img{width:44px;height:38px;border-radius:10px;object-fit:cover;background:#eee}
@@ -77,20 +76,18 @@ body{background:#f7f3f6;color:#222;min-height:100vh;display:flex}
 .addr-text p{font-size:10.5px;color:#6b7280;line-height:1.3;margin-top:1px}
 .addr-text p.verde{color:#16a34a;font-weight:700;margin-top:4px}
 .map-link{color:#5c0f2a;font-size:11px;font-weight:700;display:flex;align-items:center;gap:4px;cursor:pointer;white-space:nowrap;margin-top:6px}
-.resumen-box{background:#faf6f8;border-radius:14px;padding:10px 12px;margin-top:10px}
+.resumen-box{background:#faf6f8;border-radius:14px;padding:10px 12px;margin-top:0}
 .fila-resumen{display:flex;justify-content:space-between;font-size:11.5px;color:#555;padding:2px 0}
 .fila-resumen.total{border-top:1px solid #ece0e8;margin-top:6px;padding-top:6px;font-size:13px;color:#111;font-weight:800}
 .fila-resumen.total b{font-size:14px}
 .envio-gratis{color:#16a34a!important;font-weight:800}
-.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
-.actions.full{grid-template-columns:1fr 1fr 1fr}
-.btn{border:none;border-radius:12px;padding:10px 6px;font-weight:800;font-size:10.5px;display:flex;align-items:center;justify-content:center;gap:5px;cursor:pointer;line-height:1.1;text-align:center}
+.actions{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid #f0e6ec}
+.btn{border:none;border-radius:12px;padding:12px 6px;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center;gap:5px;cursor:pointer;line-height:1.1;text-align:center}
 .btn i{font-size:14px}
 .btn-green{background:#22c55e;color:#fff;box-shadow:0 3px 10px rgba(34,197,94,0.3)}
 .btn-yellow{background:#ffc300;color:#111}
 .btn-vino{background:#5c0f2a;color:#fff}
 .btn-outline{background:#fff;border:1.5px solid #5c0f2a;color:#5c0f2a}
-.collapsed-hint{font-size:10px;color:#888;text-align:center;margin-top:6px}
 .empty{background:#fff;border-radius:18px;padding:30px 18px;text-align:center;color:#999;font-size:12px;grid-column:1/-1}
 .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.5);backdrop-filter:blur(4px);z-index:9999;display:none;align-items:center;justify-content:center;padding:14px}
 .modal-overlay.show{display:flex}
@@ -129,13 +126,15 @@ body{background:#f7f3f6;color:#222;min-height:100vh;display:flex}
 .input-otro.show{display:block}
 @media(max-width:900px){
 .sidebar{transform:translateX(-100%)}.sidebar.open{transform:translateX(0)}.main{margin-left:0}.btn-menu{display:flex;align-items:center;justify-content:center}
+.card-body{grid-template-columns:1fr}.col-rep{border-right:none;border-bottom:1px solid #f0e6ec;padding-right:0;padding-bottom:12px}.col-rep:last-child{border-bottom:none;padding-bottom:0}
+.actions{grid-template-columns:1fr 1fr}.btn{font-size:11px;padding:11px 6px}
 }
 </style>
 </head>
 <body>
 
 <div class="sidebar" id="sidebar">
-  <div class="sidebar-header"><div class="logo-circle">S</div><div class="logo-text">SANTILLOS<span>PANEL REPARTIDOR</span></div></div>
+  <div class="sidebar-header"><div class="logo-area"><h1><span>Santillos</span></h1><p>Panel del repartidor</p></div></div>
   <div class="sidebar-menu">
     <div class="menu-title">OPERACIÓN</div>
     <div class="menu-item active" onclick="goTo('pedidos_activos', this)"><i class="fa-solid fa-fire"></i> Pedidos Activos <span id="countVivo" class="badge-notif">0</span></div>
@@ -149,7 +148,7 @@ body{background:#f7f3f6;color:#222;min-height:100vh;display:flex}
 
 <div class="main">
 <div class="topbar">
-  <div class="topbar-left"><button class="btn-menu" onclick="document.getElementById('sidebar').classList.toggle('open')"><i class="fa-solid fa-bars"></i></button><div class="logo-area"><h1><span>Santillos</span></h1><p>Panel del repartidor</p></div></div>
+  <div class="topbar-left"><button class="btn-menu" onclick="document.getElementById('sidebar').classList.toggle('open')"><i class="fa-solid fa-bars"></i></button><div class="topbar-title">Pedidos Activos</div></div>
   <div class="topbar-right"><div class="online-pill"><span class="dot"></span> En línea</div><button class="btn-logout" onclick="cerrarSesion()"><i class="fa-solid fa-right-from-bracket"></i> Cerrar</button></div>
 </div>
 
@@ -179,59 +178,25 @@ body{background:#f7f3f6;color:#222;min-height:100vh;display:flex}
 </div>
 
 <script>
-const configPedidos={
-  apiKey: "AIzaSyC0Y1TKsFWX-byB6ws_m2ldJ0P7Gs8k4N4",
-  authDomain: "santillos-pedidos.firebaseapp.com",
-  databaseURL: "https://santillos-pedidos-default-rtdb.firebaseio.com",
-  projectId: "santillos-pedidos"
-};
-const configRepartidor={
-  apiKey: "AIzaSyDQ0SPfwvP_T06wcEXla2UW_SP8CcGYbjI",
-  authDomain: "santillos-repartidor.firebaseapp.com",
-  databaseURL: "https://santillos-repartidor-default-rtdb.firebaseio.com",
-  projectId: "santillos-repartidor"
-};
-const configHistorial={
-  apiKey: "AIzaSyAXXnmGShWhXPKYDgL3RC-zu5ZU9SQzl_Q",
-  authDomain: "santillos-historial.firebaseapp.com",
-  databaseURL: "https://santillos-historial-default-rtdb.firebaseio.com",
-  projectId: "santillos-historial",
-  storageBucket: "santillos-historial.firebasestorage.app",
-  messagingSenderId: "339742337344",
-  appId: "1:339742337344:web:0bd3676108866ef505f2a5"
-};
-
+const configPedidos={apiKey: "AIzaSyC0Y1TKsFWX-byB6ws_m2ldJ0P7Gs8k4N4",authDomain: "santillos-pedidos.firebaseapp.com",databaseURL: "https://santillos-pedidos-default-rtdb.firebaseio.com",projectId: "santillos-pedidos"};
+const configRepartidor={apiKey: "AIzaSyDQ0SPfwvP_T06wcEXla2UW_SP8CcGYbjI",authDomain: "santillos-repartidor.firebaseapp.com",databaseURL: "https://santillos-repartidor-default-rtdb.firebaseio.com",projectId: "santillos-repartidor"};
+const configHistorial={apiKey: "AIzaSyAXXnmGShWhXPKYDgL3RC-zu5ZU9SQzl_Q",authDomain: "santillos-historial.firebaseapp.com",databaseURL: "https://santillos-historial-default-rtdb.firebaseio.com",projectId: "santillos-historial",storageBucket: "santillos-historial.firebasestorage.app",messagingSenderId: "339742337344",appId: "1:339742337344:web:0bd3676108866ef505f2a5"};
 const appPedidos = firebase.initializeApp(configPedidos, "pedidos");
 const appRepartidor = firebase.initializeApp(configRepartidor, "repartidor");
 const appHistorial = firebase.initializeApp(configHistorial, "historial");
-
 const dbPedidos = appPedidos.database();
 const dbRepartidor = appRepartidor.database();
 const dbHistorial = appHistorial.database();
-
 window.goTo=function(id,el){
   let pagina = (id||'').toString().trim().replace(/\/+$/g,'').replace('.html/','.html').replace('.html','');
-  if(pagina==='pedidos_activos'){
-    document.querySelectorAll('.menu-item').forEach(m=>m.classList.remove('active'));
-    if(el)el.classList.add('active');
-    document.getElementById('sidebar').classList.remove('open');
-    return;
-  }
+  if(pagina==='pedidos_activos'){document.querySelectorAll('.menu-item').forEach(m=>m.classList.remove('active'));if(el)el.classList.add('active');document.getElementById('sidebar').classList.remove('open');return;}
   window.location.href='./'+pagina+'.html';
 }
-
 let cache=[]; let idsVistos=new Set(); let primer=true; let nuevos=new Set(); let expandidos=new Set();
 let cancelIdActual=null; let motivoSeleccionado=''; let ipCliente='';
-
-async function obtenerIP(){
-  try{ let r=await fetch('https://api.ipify.org?format=json'); let d=await r.json(); return d.ip||''; }catch(e){ return 'sin-ip'; }
-}
+async function obtenerIP(){try{ let r=await fetch('https://api.ipify.org?format=json'); let d=await r.json(); return d.ip||''; }catch(e){ return 'sin-ip'; }}
 obtenerIP().then(ip=>ipCliente=ip);
-
 function init(){
-  // ENLACE ADMIN -> REPARTIDOR: escucha la misma ruta donde Admin escribe
-  // Admin: set( ref(dbRepartidor, 'pedidos_en_camino/'+id), payload )
-  // Repartidor: on('value', ref(dbRepartidor, 'pedidos_en_camino'))
   console.log('REPARTIDOR ESCUCHANDO: santillos-repartidor / pedidos_en_camino');
   dbRepartidor.ref('pedidos_en_camino').on('value', snap=>{
     let data=snap.val()||{};
@@ -248,19 +213,14 @@ function init(){
   }, (err)=>{ console.error('ERROR ESCUCHANDO REPARTIDOR:', err); });
 }
 init();
-
 let ctx=null; function sonar(){ try{ if(!ctx) ctx=new (window.AudioContext||window.webkitAudioContext)(); const t=ctx.currentTime; [0,0.3].forEach((d,i)=>{ const o=ctx.createOscillator(); const g=ctx.createGain(); o.frequency.setValueAtTime(i?1200:900, t+d); o.frequency.exponentialRampToValueAtTime(i?900:700, t+d+0.3); g.gain.setValueAtTime(0,t+d); g.gain.linearRampToValueAtTime(0.9,t+d+0.02); g.gain.exponentialRampToValueAtTime(0.01,t+d+0.5); o.connect(g); g.connect(ctx.destination); o.start(t+d); o.stop(t+d+0.6); }); if(navigator.vibrate) navigator.vibrate([200,100,200]); }catch(e){} }
 function timeAgo(ts){ if(!ts) return 'Ahora'; let diff=Math.floor((Date.now()-ts)/60000); if(diff<1) return 'Ahora'; if(diff<60) return `Hace ${diff} min`; return `Hace ${Math.floor(diff/60)} h`; }
-
 function mostrarConfirm(tipo, onConfirm){
   const overlay=document.getElementById('overlayConfirm');
   const card=document.getElementById('cardConfirm');
   let html='';
-  if(tipo==='en_camino'){
-    html=`<div class="confirm-icon yellow"><i class="fa-solid fa-motorcycle"></i></div><h3>¿Marcar en camino?</h3><p>Cliente verá que va en camino</p><div class="confirm-actions"><button class="btn-confirm cancel" onclick="cerrarConfirm()">Cancelar</button><button class="btn-confirm yes-yellow" id="btnYes">Sí, en camino</button></div>`;
-  }else if(tipo==='entregado'){
-    html=`<div class="confirm-icon green"><i class="fa-solid fa-check"></i></div><h3>¿Confirmar entrega?</h3><p>Se guardará en historial</p><div class="confirm-actions"><button class="btn-confirm cancel" onclick="cerrarConfirm()">Cancelar</button><button class="btn-confirm yes-green" id="btnYes">Sí, entregado</button></div>`;
-  }
+  if(tipo==='en_camino'){ html=`<div class="confirm-icon yellow"><i class="fa-solid fa-motorcycle"></i></div><h3>¿Marcar en camino?</h3><p>Cliente verá que va en camino</p><div class="confirm-actions"><button class="btn-confirm cancel" onclick="cerrarConfirm()">Cancelar</button><button class="btn-confirm yes-yellow" id="btnYes">Sí, en camino</button></div>`; }
+  else if(tipo==='entregado'){ html=`<div class="confirm-icon green"><i class="fa-solid fa-check"></i></div><h3>¿Confirmar entrega?</h3><p>Se guardará en historial</p><div class="confirm-actions"><button class="btn-confirm cancel" onclick="cerrarConfirm()">Cancelar</button><button class="btn-confirm yes-green" id="btnYes">Sí, entregado</button></div>`; }
   card.innerHTML=html; overlay.classList.add('show');
   document.getElementById('btnYes').onclick=()=>{ cerrarConfirm(); onConfirm(); };
 }
@@ -275,7 +235,6 @@ function mostrarToast(tipo){
   card.innerHTML=html; overlay.classList.add('show');
   setTimeout(()=>{ overlay.classList.remove('show'); },2400);
 }
-
 window.abrirMotivos=function(id){
   cancelIdActual=id; motivoSeleccionado='';
   document.querySelectorAll('.motivo-btn').forEach(b=>b.classList.remove('active'));
@@ -292,15 +251,10 @@ document.addEventListener('click', (e)=>{
     else{ document.getElementById('inputOtroMotivo').classList.remove('show'); }
   }
 });
-
 window.confirmarCancelacionConMotivo=async function(){
   if(!motivoSeleccionado){ alert('Selecciona motivo'); return; }
   let motivoFinal=motivoSeleccionado;
-  if(motivoSeleccionado==='Otro'){
-    let txt=document.getElementById('inputOtroMotivo').value.trim();
-    if(!txt){ alert('Escribe motivo'); return; }
-    motivoFinal=txt;
-  }
+  if(motivoSeleccionado==='Otro'){ let txt=document.getElementById('inputOtroMotivo').value.trim(); if(!txt){ alert('Escribe motivo'); return; } motivoFinal=txt; }
   let id=cancelIdActual;
   let pedido=cache.find(x=>x.firebaseId===id);
   if(!pedido) return;
@@ -308,43 +262,16 @@ window.confirmarCancelacionConMotivo=async function(){
   cache=cache.filter(x=>x.firebaseId!==id); expandidos.delete(id); nuevos.delete(id); render();
   let ip = ipCliente || pedido.ip || 'sin-ip';
   try{ ip = await obtenerIP() || ip; }catch(e){}
-  let dataHistorial={
-    firebaseId: id,
-    numero: pedido.numero||'',
-    correlativo: pedido.correlativo||0,
-    total: pedido.total||0,
-    productos: pedido.productos||{},
-    cliente: pedido.cliente||{},
-    direccion: pedido.direccion||pedido.cliente?.direccion||'',
-    estado:'cancelado',
-    motivoCancelacion: motivoFinal,
-    fechaCancelacion: Date.now(),
-    timestamp: Date.now(),
-    ipCliente: ip,
-    telefono: pedido.cliente?.telefono || pedido.telefono || '',
-    nombreCliente: pedido.cliente?.nombre || '',
-    repartidor: localStorage.getItem('santillos_rep_user')||'repa',
-    bloqueado:false
-  };
+  let dataHistorial={firebaseId: id,numero: pedido.numero||'',correlativo: pedido.correlativo||0,total: pedido.total||0,productos: pedido.productos||{},cliente: pedido.cliente||{},direccion: pedido.direccion||pedido.cliente?.direccion||'',estado:'cancelado',motivoCancelacion: motivoFinal,fechaCancelacion: Date.now(),timestamp: Date.now(),ipCliente: ip,telefono: pedido.cliente?.telefono || pedido.telefono || '',nombreCliente: pedido.cliente?.nombre || '',repartidor: localStorage.getItem('santillos_rep_user')||'repa',bloqueado:false};
   try{
     await dbHistorial.ref('historial_cancelados/'+id).set(dataHistorial);
     await dbHistorial.ref('historial_general/'+id).set({...dataHistorial, tipo:'cancelado'});
-    await dbHistorial.ref('ips_registro/'+(dataHistorial.telefono||id)).set({
-      ip: ip,
-      telefono: dataHistorial.telefono,
-      ultimoMotivo: motivoFinal,
-      fecha: Date.now(),
-      estado:'cancelado',
-      pedidoId: id,
-      bloqueado:false,
-      nombreCliente: dataHistorial.nombreCliente
-    });
+    await dbHistorial.ref('ips_registro/'+(dataHistorial.telefono||id)).set({ip: ip,telefono: dataHistorial.telefono,ultimoMotivo: motivoFinal,fecha: Date.now(),estado:'cancelado',pedidoId: id,bloqueado:false,nombreCliente: dataHistorial.nombreCliente});
     await dbRepartidor.ref('pedidos_en_camino/'+id).remove();
     await dbPedidos.ref('pedidos/'+id).update({estado:'cancelado', estadoCliente:'cancelado', motivoCancelacion:motivoFinal});
     mostrarToast('cancelado');
   }catch(e){ console.error(e); alert('Error historial: '+e.message); }
 }
-
 window.cerrarSesion=function(){
   const overlay=document.getElementById('overlayConfirm');
   const card=document.getElementById('cardConfirm');
@@ -361,7 +288,6 @@ window.verDetalles=function(id){
   document.getElementById('bodyDetalles').innerHTML=html; document.getElementById('modalDetalles').classList.add('show');
 }
 window.toggleExpand=function(id){ if(expandidos.has(id)) expandidos.delete(id); else expandidos.add(id); render(); }
-
 function render(){
   const c=document.getElementById('lista');
   if(cache.length===0){ c.innerHTML=`<div class="empty"><i class="fa-solid fa-motorcycle" style="font-size:28px;margin-bottom:8px;display:block;color:#5c0f2a"></i>No tienes pedidos<br><small>Cuando admin ponga Está listo te llega aquí</small></div>`; return; }
@@ -373,7 +299,6 @@ function render(){
     const tel = cliente.telefono || p.telefono || '';
     const dirGPS = p.direccionOriginal || cliente.direccionOriginal || cliente.direccion || p.direccion || '';
     const dirCorregida = p.direccionCorregida || cliente.direccionCorregida || '';
-    const dirMostrar = dirGPS;
     const productos = p.productos ? (Array.isArray(p.productos)?p.productos:Object.values(p.productos)) : [];
     const valorServicio = p.valorServicio || 45;
     const distancia = p.distancia || '2.8 km';
@@ -385,15 +310,12 @@ function render(){
     const envio = p.envio!=null ? p.envio : (p.costoEnvio||0);
     const esGratis = Number(envio||0)===0;
     if(!expandido){
-      return `<div class="card ${esNuevo?'nuevo':''}"><div class="card-head"><div class="pedido-badge">Pedido #${idShort}</div><div class="meta-head"><span><i class="fa-regular fa-clock"></i> ${hace}</span><div class="sep"></div><span><i class="fa-solid fa-location-dot"></i> ${distancia}</span></div></div><div class="client-box"><div class="client-icon"><i class="fa-solid fa-user"></i></div><div class="client-info"><small>Cliente</small><b>${nombre}</b><span><i class="fa-solid fa-phone"></i> ${tel}</span></div><button class="btn-call" onclick="window.open('tel:${tel}')"><i class="fa-solid fa-phone"></i></button></div><div class="addr-box"><i class="fa-solid fa-location-dot addr-icon"></i><div class="addr-text"><b>Dirección GPS</b><p>${dirMostrar}</p>${dirCorregida?`<p class="verde">✅ Nueva: ${dirCorregida}</p>`:''}</div></div><div class="actions"><button class="btn btn-outline" onclick="verDetalles('${p.firebaseId}')"><i class="fa-solid fa-eye"></i> Detalles</button><button class="btn btn-green" onclick="toggleExpand('${p.firebaseId}')"><i class="fa-solid fa-hand"></i> Lo tengo</button></div></div>`;
+      return `<div class="card ${esNuevo?'nuevo':''}"><div class="card-head"><div class="pedido-badge">Pedido #${idShort}</div><div class="meta-head"><span><i class="fa-regular fa-clock"></i> ${hace}</span><div class="sep"></div><span><i class="fa-solid fa-location-dot"></i> ${distancia}</span></div></div><div class="card-body"><div class="col-rep"><div class="client-box"><div class="client-icon"><i class="fa-solid fa-user"></i></div><div class="client-info"><small>Cliente</small><b>${nombre}</b><span><i class="fa-solid fa-phone"></i> ${tel}</span></div><button class="btn-call" onclick="window.open('tel:${tel}')"><i class="fa-solid fa-phone"></i></button></div><div class="addr-box"><i class="fa-solid fa-location-dot addr-icon"></i><div class="addr-text"><b>Dirección GPS</b><p>${dirGPS}</p>${dirCorregida?`<p class="verde">✅ Nueva: ${dirCorregida}</p>`:''}</div></div></div><div class="col-rep"><div class="section-title"><h3>Productos</h3><div class="count-pill"><i class="fa-solid fa-utensils"></i> ${productos.length} prod</div></div><div class="prod-list">${productos.map(pr=>`<div class="prod-item"><img class="prod-img" src="${pr.img||pr.imagen||'https://images.unsplash.com/photo-1568909344668-6f14a07b56a0?w=200'}"><div class="prod-name">${pr.nombre}</div><div class="prod-qty">x${pr.cant||pr.cantidad||1}</div><div class="prod-price">$${Number(pr.precio||0)*Number(pr.cant||pr.cantidad||1)}</div></div>`).join('')}</div></div><div class="col-rep"><div class="resumen-box"><div class="fila-resumen"><span>Subtotal</span><span>$${subtotal}</span></div><div class="fila-resumen"><span>Envío</span><span class="${esGratis?'envio-gratis':''}">${esGratis?'GRATIS':'$'+envio}</span></div><div class="fila-resumen total"><span>Total</span><b>$${p.total||0}</b></div></div><div class="info-grid"><div class="info-col"><div class="icon"><i class="fa-solid fa-dollar-sign"></i></div><small>Valor servicio</small><b>$${valorServicio}</b></div><div class="info-col"><div class="icon"><i class="fa-regular fa-clock"></i></div><small>Llegada</small><b>${tiempo}</b></div><div class="info-col"><div class="icon"><i class="fa-solid fa-route"></i></div><small>Distancia</small><b>${distancia}</b></div></div></div></div><div class="actions"><button class="btn btn-outline" onclick="verDetalles('${p.firebaseId}')"><i class="fa-solid fa-eye"></i> Detalles</button><button class="btn btn-green" onclick="toggleExpand('${p.firebaseId}')"><i class="fa-solid fa-hand"></i> Lo tengo</button><button class="btn btn-yellow" onclick="cambiarEstado('${p.firebaseId}','en_camino')"><i class="fa-solid fa-motorcycle"></i> En camino</button><button class="btn btn-vino" onclick="cambiarEstado('${p.firebaseId}','entregado')"><i class="fa-solid fa-check"></i> Entregado</button></div><div class="actions" style="margin-top:8px;grid-template-columns:1fr"><button class="btn btn-outline" onclick="cambiarEstado('${p.firebaseId}','cancelado')"><i class="fa-solid fa-ban"></i> Cancelar</button></div></div>`;
     }
-    let prodHtml = productos.map(pr=>`<div class="prod-item"><img class="prod-img" src="${pr.img||pr.imagen||'https://images.unsplash.com/photo-1568909344668-6f14a07b56a0?w=200'}"><div class="prod-name">${pr.nombre}</div><div class="prod-qty">x${pr.cant||pr.cantidad||1}</div><div class="prod-price">$${Number(pr.precio||0)*Number(pr.cant||pr.cantidad||1)}</div></div>`).join('');
-    return `<div class="card ${esNuevo?'nuevo':''}"><div class="card-head"><div class="pedido-badge">Pedido #${idShort}</div><div class="meta-head"><span><i class="fa-regular fa-clock"></i> ${hace}</span><div class="sep"></div><span><i class="fa-solid fa-location-dot"></i> ${distancia}</span></div></div><div class="client-box"><div class="client-icon"><i class="fa-solid fa-user"></i></div><div class="client-info"><small>Cliente</small><b>${nombre}</b><span><i class="fa-solid fa-phone"></i> ${tel}</span></div><button class="btn-call" onclick="window.open('tel:${tel}')"><i class="fa-solid fa-phone"></i></button></div><div class="section-title"><h3>Productos</h3><div class="count-pill"><i class="fa-solid fa-utensils"></i> ${productos.length} prod</div></div><div class="prod-list">${prodHtml}</div><div class="resumen-box"><div class="fila-resumen"><span>Subtotal</span><span>$${subtotal}</span></div><div class="fila-resumen"><span>Envío</span><span class="${esGratis?'envio-gratis':''}">${esGratis?'GRATIS':'$'+envio}</span></div><div class="fila-resumen total"><span>Total</span><b>$${p.total||0}</b></div></div><div class="info-grid"><div class="info-col"><div class="icon"><i class="fa-solid fa-dollar-sign"></i></div><small>Valor servicio</small><b>$${valorServicio}</b></div><div class="info-col"><div class="icon"><i class="fa-regular fa-clock"></i></div><small>Llegada</small><b>${tiempo}</b></div><div class="info-col"><div class="icon"><i class="fa-solid fa-route"></i></div><small>Distancia</small><b>${distancia}</b></div></div><div class="addr-box"><i class="fa-solid fa-location-dot addr-icon"></i><div class="addr-text"><b>Dirección GPS</b><p>${dirMostrar}</p>${dirCorregida?`<p class="verde">✅ Nueva: ${dirCorregida}</p>`:''}</div><div class="map-link" onclick="abrirMapa('${dirCorregida||dirMostrar}', ${cliente.lat||''}, ${cliente.lng||''})"><i class="fa-solid fa-map"></i> Mapa</div></div><div class="actions full"><button class="btn btn-yellow" onclick="cambiarEstado('${p.firebaseId}','en_camino')"><i class="fa-solid fa-motorcycle"></i> En camino</button><button class="btn btn-vino" onclick="cambiarEstado('${p.firebaseId}','entregado')"><i class="fa-solid fa-check"></i> Entregado</button><button class="btn btn-outline" onclick="cambiarEstado('${p.firebaseId}','cancelado')"><i class="fa-solid fa-ban"></i> Cancelar</button></div></div>`;
+    return `<div class="card ${esNuevo?'nuevo':''}"><div class="card-head"><div class="pedido-badge">Pedido #${idShort}</div><div class="meta-head"><span><i class="fa-regular fa-clock"></i> ${hace}</span><div class="sep"></div><span><i class="fa-solid fa-location-dot"></i> ${distancia}</span></div></div><div class="card-body"><div class="col-rep"><div class="client-box"><div class="client-icon"><i class="fa-solid fa-user"></i></div><div class="client-info"><small>Cliente</small><b>${nombre}</b><span><i class="fa-solid fa-phone"></i> ${tel}</span></div><button class="btn-call" onclick="window.open('tel:${tel}')"><i class="fa-solid fa-phone"></i></button></div><div class="addr-box"><i class="fa-solid fa-location-dot addr-icon"></i><div class="addr-text"><b>Dirección GPS</b><p>${dirGPS}</p>${dirCorregida?`<p class="verde">✅ Nueva: ${dirCorregida}</p>`:''}</div><div class="map-link" onclick="abrirMapa('${dirCorregida||dirGPS}', ${cliente.lat||''}, ${cliente.lng||''})"><i class="fa-solid fa-map"></i> Mapa</div></div></div><div class="col-rep"><div class="section-title"><h3>Productos</h3><div class="count-pill"><i class="fa-solid fa-utensils"></i> ${productos.length} prod</div></div><div class="prod-list">${productos.map(pr=>`<div class="prod-item"><img class="prod-img" src="${pr.img||pr.imagen||'https://images.unsplash.com/photo-1568909344668-6f14a07b56a0?w=200'}"><div class="prod-name">${pr.nombre}</div><div class="prod-qty">x${pr.cant||pr.cantidad||1}</div><div class="prod-price">$${Number(pr.precio||0)*Number(pr.cant||pr.cantidad||1)}</div></div>`).join('')}</div></div><div class="col-rep"><div class="resumen-box"><div class="fila-resumen"><span>Subtotal</span><span>$${subtotal}</span></div><div class="fila-resumen"><span>Envío</span><span class="${esGratis?'envio-gratis':''}">${esGratis?'GRATIS':'$'+envio}</span></div><div class="fila-resumen total"><span>Total</span><b>$${p.total||0}</b></div></div><div class="info-grid"><div class="info-col"><div class="icon"><i class="fa-solid fa-dollar-sign"></i></div><small>Valor servicio</small><b>$${valorServicio}</b></div><div class="info-col"><div class="icon"><i class="fa-regular fa-clock"></i></div><small>Llegada</small><b>${tiempo}</b></div><div class="info-col"><div class="icon"><i class="fa-solid fa-route"></i></div><small>Distancia</small><b>${distancia}</b></div></div></div></div><div class="actions"><button class="btn btn-outline" onclick="verDetalles('${p.firebaseId}')"><i class="fa-solid fa-eye"></i> Detalles</button><button class="btn btn-green" onclick="toggleExpand('${p.firebaseId}')"><i class="fa-solid fa-hand"></i> Lo tengo</button><button class="btn btn-yellow" onclick="cambiarEstado('${p.firebaseId}','en_camino')"><i class="fa-solid fa-motorcycle"></i> En camino</button><button class="btn btn-vino" onclick="cambiarEstado('${p.firebaseId}','entregado')"><i class="fa-solid fa-check"></i> Entregado</button></div><div class="actions" style="margin-top:8px;grid-template-columns:1fr"><button class="btn btn-outline" onclick="cambiarEstado('${p.firebaseId}','cancelado')"><i class="fa-solid fa-ban"></i> Cancelar</button></div></div>`;
   }).join('');
 }
-
 window.abrirMapa=function(dir, lat, lng){ if(lat && lng) window.open(`https://www.google.com/maps?q=${lat},${lng}`,'_blank'); else window.open(`https://www.google.com/maps/search/${encodeURIComponent(dir)}`,'_blank'); }
-
 window.cambiarEstado=function(id, estado){
   if(estado==='cancelado'){ abrirMotivos(id); return; }
   mostrarConfirm(estado, async ()=>{
@@ -404,36 +326,16 @@ window.cambiarEstado=function(id, estado){
       cache=cache.filter(x=>x.firebaseId!==id); expandidos.delete(id); render();
       let ip = ipCliente;
       try{ ip = await obtenerIP() || ip; }catch(e){}
-      let dataHistorial={
-        firebaseId: id,
-        numero: pedido.numero||`ST-${pedido.correlativo||0}`,
-        correlativo: pedido.correlativo||0,
-        total: pedido.total||0,
-        productos: pedido.productos||{},
-        cliente: pedido.cliente||{},
-        direccion: pedido.direccion||pedido.cliente?.direccion||'',
-        estado:'entregado',
-        fechaEntrega: Date.now(),
-        timestamp: Date.now(),
-        ipCliente: ip,
-        telefono: pedido.cliente?.telefono||pedido.telefono||'',
-        nombreCliente: pedido.cliente?.nombre||'',
-        repartidor: localStorage.getItem('santillos_rep_user')||'repa'
-      };
+      let dataHistorial={firebaseId: id,numero: pedido.numero||`ST-${pedido.correlativo||0}`,correlativo: pedido.correlativo||0,total: pedido.total||0,productos: pedido.productos||{},cliente: pedido.cliente||{},direccion: pedido.direccion||pedido.cliente?.direccion||'',estado:'entregado',fechaEntrega: Date.now(),timestamp: Date.now(),ipCliente: ip,telefono: pedido.cliente?.telefono||pedido.telefono||'',nombreCliente: pedido.cliente?.nombre||'',repartidor: localStorage.getItem('santillos_rep_user')||'repa'};
       try{
         await dbHistorial.ref('historial_entregados/'+id).set(dataHistorial);
         await dbHistorial.ref('historial_general/'+id).set({...dataHistorial, tipo:'entregado'});
         await dbRepartidor.ref('pedidos_en_camino/'+id).remove();
         await dbPedidos.ref('pedidos/'+id).update({estado:'entregado', estadoCliente:'entregado', estadoRepartidor:'entregado'});
         mostrarToast('entregado');
-      }catch(e){
-        console.error(e);
-        cache=cacheBackup; render();
-        alert('Error guardando en historial: '+e.message+'\nVerifica reglas de santillos-historial');
-      }
+      }catch(e){ console.error(e); cache=cacheBackup; render(); alert('Error guardando en historial: '+e.message+'\nVerifica reglas de santillos-historial'); }
     }else if(estado==='en_camino'){
       try{
-        console.log('REPARTIDOR EN CAMINO:', id);
         await dbRepartidor.ref('pedidos_en_camino/'+id).update({estado:'en_camino', estadoRepartidor:'en_camino', actualizadoEn: Date.now()});
         await dbPedidos.ref('pedidos/'+id).update({estado:'en_camino', estadoCliente:'en_camino', estadoRepartidor:'en_camino'});
         mostrarToast('en_camino');

@@ -48,6 +48,7 @@ body{background:#f6f7f9;display:flex;min-height:100vh}
 .arrow-btn{position:absolute;top:0;right:6px;width:20px;height:20px;display:flex;align-items:center;justify-content:center;color:#dc2626;cursor:pointer;font-size:13px;background:transparent;border:none}
 .col-name{font-weight:800;font-size:13px;color:#111;display:flex;align-items:center;gap:7px;margin-bottom:4px}
 .col-sub{font-size:11.5px;color:#4b5563;display:flex;gap:7px;margin-bottom:4px;line-height:1.3}
+.col-sub-verde{font-size:11px;color:#16a34a;font-weight:700;display:flex;gap:6px;margin-bottom:4px;line-height:1.3}
 .col-total-row{display:flex;justify-content:space-between;align-items:center;margin-top:10px}
 .col-total{font-size:22px;font-weight:900;color:#111}
 .badge-estado{background:#fff1f2;color:#e11d48;border:1px solid #ffe4e6;padding:5px 10px;border-radius:20px;font-size:9px;font-weight:800;display:flex;align-items:center;gap:5px}
@@ -66,6 +67,15 @@ body{background:#f6f7f9;display:flex;min-height:100vh}
 .paso-rep.activo .punto{background:#22c55e;box-shadow:0 0 8px rgba(34,197,94,0.6)}
 .paso-rep.cancelado{color:#ef4444}
 .paso-rep.cancelado .punto{background:#ef4444}
+.box-productos{max-height:110px;overflow-y:auto;padding-right:6px;margin-bottom:8px}
+.box-productos::-webkit-scrollbar{width:4px}
+.box-productos::-webkit-scrollbar-thumb{background:#ddd;border-radius:10px}
+.fila-prod{display:flex;justify-content:space-between;gap:8px;font-size:11px;color:#4b5563;margin-bottom:4px;line-height:1.3}
+.fila-prod b{color:#111;font-weight:700;white-space:nowrap}
+.fila-total{display:flex;justify-content:space-between;font-size:11px;color:#6b7280;padding:2px 0}
+.fila-total.total{border-top:1px solid #f0f0f0;margin-top:6px;padding-top:6px;font-size:13px;color:#111;font-weight:800}
+.fila-total.total b{font-size:14px}
+.envio-gratis{color:#16a34a!important;font-weight:800}
 .overlay-modal{position:fixed;inset:0;background:rgba(0,0,0,0.55);backdrop-filter:blur(6px);z-index:9999;display:none;align-items:center;justify-content:center;padding:16px}
 .overlay-modal.show{display:flex}
 .modal-card{background:#fff;border-radius:20px;width:100%;max-width:360px;overflow:hidden}
@@ -147,11 +157,7 @@ onValue(ref(dbUbi,'ubicaciones'),snap=>{
   Object.values(val).forEach(u=>{ if(u && u.ip) ubicacionesCache[u.ip]=u; if(u && u.lat && u.lng){ ubicacionesCache['_ultima']=u; } });
   renderPedidos();
 });
-// REPARTIDOR EN TIEMPO REAL - santillos-repartidor / pedidos_en_camino
-onValue(ref(dbRepartidor,'pedidos_en_camino'),snap=>{
-  repartidorCache=snap.val()||{};
-  renderPedidos();
-});
+onValue(ref(dbRepartidor,'pedidos_en_camino'),snap=>{ repartidorCache=snap.val()||{}; renderPedidos(); });
 async function obtenerDireccionPedido(p){
   let dir = (p.cliente?.direccion||p.direccion||'').trim();
   if(dir && dir!=='Sin dirección') return dir;
@@ -176,11 +182,16 @@ function obtenerDireccionMostrar(p){
   if(direccionesCache[key]){ return refTxt ? direccionesCache[key]+' "'+refTxt+'"' : direccionesCache[key]; }
   obtenerDireccionPedido(p); return refTxt ? 'Buscando dirección... "'+refTxt+'"' : 'Buscando dirección...';
 }
+function direccionCorregidaMostrar(p){
+  let corr = (p.direccionCorregida||p.cliente?.direccionCorregida||'').trim();
+  let orig = (p.cliente?.direccion||p.direccion||'').trim();
+  // Solo muestra en verde si la corregida es diferente a la original
+  if(corr && corr!==orig) return corr;
+  return '';
+}
 function estadoRepartidor(p){
-  // Estado del repartidor en tiempo real
   let r = repartidorCache[p.id];
   if(r && r.estado) return r.estado.toLowerCase();
-  // Si el pedido ya está en entregado en pedidos, también lo marca
   if((p.estado||'').toLowerCase()==='entregado') return 'entregado';
   if((p.estado||'').toLowerCase()==='cancelado') return 'cancelado';
   return '';
@@ -198,11 +209,35 @@ function htmlProcesoRepartidor(p){
     <div class="paso-rep ${cancelado?'cancelado':''}"><span class="punto"></span> Cancelado</div>
   </div>`;
 }
+function htmlProductosPedido(p){
+  let lista=[];
+  if(Array.isArray(p.productos)){ lista=p.productos; }
+  else if(p.productos && typeof p.productos==='object'){ lista=Object.values(p.productos); }
+  let html='';
+  if(lista.length===0){ html=`<div class="fila-prod"><span>Sin productos</span><b>--</b></div>`; }
+  else{
+    html=lista.map(pr=>{
+      let cant=pr.cantidad||pr.cant||1;
+      let totalItem=Number(pr.precio||0)*Number(cant);
+      return `<div class="fila-prod"><span>${cant}x ${pr.nombre||'Producto'}</span><b>$${totalItem}</b></div>`;
+    }).join('');
+  }
+  let subtotal=p.subtotal||0;
+  let envio=p.envio!=null?p.envio:p.costoEnvio;
+  if(envio==null) envio=0;
+  let esGratis=Number(envio||0)===0;
+  let total=p.total||0;
+  html+=`<div class="fila-total"><span>Subtotal</span><span>$${subtotal}</span></div>`;
+  html+=`<div class="fila-total"><span>Envío</span><span class="${esGratis?'envio-gratis':''}">${esGratis?'GRATIS':'$'+envio}</span></div>`;
+  html+=`<div class="fila-total total"><span>Total</span><b>$${total}</b></div>`;
+  return html;
+}
 window.cerrarModales=function(){document.querySelectorAll('.overlay-modal').forEach(m=>m.classList.remove('show'));}
 window.abrirCliente=function(id){
   const p=pedidosCache.find(x=>x.id===id)||pedidosTodosCache.find(x=>x.id===id);if(!p)return;
-  const nombre=p.cliente?.nombre||p.nombre||'Sin nombre'; const dir=obtenerDireccionMostrar(p); const tel=p.cliente?.telefono||p.telefono||'';
-  document.getElementById('bodyCliente').innerHTML=`<div class="modal-line"><i class="fa-solid fa-user"></i><div><b>Nombre</b><br><span>${nombre}</span></div></div><div class="modal-line"><i class="fa-solid fa-location-dot"></i><div><b>Dirección</b><br><span>${dir}</span></div></div><div class="modal-line"><i class="fa-solid fa-phone"></i><div><b>Tel</b><br><span>${tel}</span></div></div><button class="btn-call" onclick="window.open('tel:${tel}')"><i class="fa-solid fa-phone"></i> Llamar</button>`;
+  const nombre=p.cliente?.nombre||p.nombre||'Sin nombre'; const dir=obtenerDireccionMostrar(p); const tel=p.cliente?.telefono||p.telefono||''; const corr=direccionCorregidaMostrar(p);
+  let corrHtml = corr ? `<div class="modal-line" style="color:#16a34a;font-weight:700"><i class="fa-solid fa-circle-check"></i><div><b>Dirección corregida</b><br><span>${corr}</span></div></div>` : '';
+  document.getElementById('bodyCliente').innerHTML=`<div class="modal-line"><i class="fa-solid fa-user"></i><div><b>Nombre</b><br><span>${nombre}</span></div></div><div class="modal-line"><i class="fa-solid fa-location-dot"></i><div><b>Dirección</b><br><span>${dir}</span></div></div>${corrHtml}<div class="modal-line"><i class="fa-solid fa-phone"></i><div><b>Tel</b><br><span>${tel}</span></div></div><button class="btn-call" onclick="window.open('tel:${tel}')"><i class="fa-solid fa-phone"></i> Llamar</button>`;
   document.getElementById('modalCliente').classList.add('show');
 }
 window.abrirIP=function(id){
@@ -230,7 +265,8 @@ function renderPedidos(){
     const nombre=p.cliente?.nombre||p.nombre||'Sin nombre';
     const telefono=p.cliente?.telefono||p.telefono||'';
     const direccion=obtenerDireccionMostrar(p);
-    let productosCorto='Sin productos';let cantTxt='';if(Array.isArray(p.productos)&&p.productos.length>0){const pr=p.productos[0];productosCorto=pr.nombre||'';cantTxt=(pr.cantidad||pr.cant||1)+'x '; if(p.productos.length>1) productosCorto+=' +'+(p.productos.length-1)+' más';}else if(typeof p.productos==='object'&&p.productos!==null){const vals=Object.values(p.productos);if(vals.length>0){productosCorto=vals[0].nombre||'';cantTxt=(vals[0].cantidad||vals[0].cant||1)+'x ';}} else if(p.detalle){productosCorto=p.detalle.slice(0,30);}
+    const corr=direccionCorregidaMostrar(p);
+    const corrHtml = corr ? `<div class="col-sub-verde"><i class="fa-solid fa-circle-check"></i> Corregida: ${corr}</div>` : '';
     const fechaMostrar=p.fecha||new Date(obtenerInicioPedido(p)).toLocaleDateString();const horaMostrar=p.hora||new Date(obtenerInicioPedido(p)).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',hour12:true});
     const esNuevo=nuevosIds.has(p.id);
     const estRep=estadoRepartidor(p);
@@ -243,8 +279,8 @@ function renderPedidos(){
         <div class="crono-pill ${cronoClass}"><i class="fa-solid fa-stopwatch"></i> ${minutos} min</div>
       </div>
       <div class="pedido-middle">
-        <div class="col"><button class="arrow-btn" onclick="abrirCliente('${p.id}')"><i class="fa-solid fa-chevron-right"></i></button><div class="col-name"><i class="fa-solid fa-user"></i> ${nombre}</div><div class="col-sub"><i class="fa-solid fa-phone"></i> ${telefono}</div><div class="col-sub"><i class="fa-solid fa-location-dot"></i> ${direccion}</div></div>
-        <div class="col"><button class="arrow-btn" onclick="abrirProductos('${p.id}')"><i class="fa-solid fa-chevron-right"></i></button><div class="col-name"><i class="fa-solid fa-bag-shopping"></i> Productos</div><div class="col-prod-item">${cantTxt}${productosCorto}</div><div class="col-total-row"><div class="col-total">$${Number(p.total||0).toLocaleString()}</div><div class="badge-estado">${(p.estado||'pendiente').toUpperCase()}</div></div></div>
+        <div class="col"><button class="arrow-btn" onclick="abrirCliente('${p.id}')"><i class="fa-solid fa-chevron-right"></i></button><div class="col-name"><i class="fa-solid fa-user"></i> ${nombre}</div><div class="col-sub"><i class="fa-solid fa-phone"></i> ${telefono}</div><div class="col-sub"><i class="fa-solid fa-location-dot"></i> ${direccion}</div>${corrHtml}</div>
+        <div class="col"><button class="arrow-btn" onclick="abrirProductos('${p.id}')"><i class="fa-solid fa-chevron-right"></i></button><div class="col-name"><i class="fa-solid fa-bag-shopping"></i> Productos</div><div class="box-productos">${htmlProductosPedido(p)}</div><div class="col-total-row"><div class="badge-estado">${(p.estado||'pendiente').toUpperCase()}</div></div></div>
         <div class="col"><div class="col-name"><i class="fa-solid fa-motorcycle"></i> Repartidor</div>${htmlProcesoRepartidor(p)}</div>
       </div>
       <div class="pedido-actions">

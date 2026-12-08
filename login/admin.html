@@ -176,27 +176,20 @@ function obtenerCiudadPedido(p){
   let ciudad = p.ciudad||p.ciudadIP||'Dolores Hidalgo'; if(ciudad==='San Miguel de Allende' && lat) return 'Dolores Hidalgo'; return ciudad;
 }
 function obtenerDireccionMostrar(p){
-  // ARRIBA SIEMPRE LA DE GPS / ORIGINAL, nunca la corregida
   let dirOriginal = (p.direccionOriginal||p.cliente?.direccionOriginal||'').trim();
   if(dirOriginal && dirOriginal!=='Sin dirección'){
     let refTxt = p.cliente?.referencia||p.referencia||'';
     return refTxt ? dirOriginal+' "'+refTxt+'"' : dirOriginal;
   }
-  // Si todavía no hay direccionOriginal guardada (pedidos viejos), usa la direccion actual como GPS
-  // y si hay corregida, esa NO se usa aquí, se muestra abajo en verde
   let dir = (p.cliente?.direccion||p.direccion||'').trim();
-  // Si hay corregida y la direccion actual ya es la corregida, no podemos recuperar la GPS vieja,
-  // en ese caso mostramos la direccion actual arriba y la corregida abajo también (para no perderla)
   if(dir && dir!=='Sin dirección'){ let refTxt = p.cliente?.referencia||p.referencia||''; return refTxt ? dir+' "'+refTxt+'"' : dir; }
   let refTxt = p.cliente?.referencia||p.referencia||''; let key = (p.cliente?.lat||p.lat||'')+','+(p.cliente?.lng||p.lng||'');
   if(direccionesCache[key]){ return refTxt ? direccionesCache[key]+' "'+refTxt+'"' : direccionesCache[key]; }
   obtenerDireccionPedido(p); return refTxt ? 'Buscando dirección... "'+refTxt+'"' : 'Buscando dirección...';
 }
 function direccionCorregidaMostrar(p){
-  // ABAJO EN VERDE: solo la que el cliente escribió manual
   let corr = (p.direccionCorregida||p.cliente?.direccionCorregida||'').trim();
   if(!corr) return '';
-  // Si hay direccionOriginal y es igual a la corregida, no hay nada nuevo que mostrar
   let orig = (p.direccionOriginal||p.cliente?.direccionOriginal||'').trim();
   if(orig && orig===corr) return '';
   return corr;
@@ -304,40 +297,61 @@ function renderPedidos(){
     </div>`;
   }).join('');
 }
+// CORREGIDO - ENLACE ADMIN -> REPARTIDOR
 async function enviarARepartidor(pedido){
   try{
-    const dirMostrar = obtenerDireccionMostrar(pedido);
-    const corr = direccionCorregidaMostrar(pedido);
+    // NO usa obtenerDireccionMostrar() para que no dependa del GPS / caché
+    // Dirección directa de los campos del pedido
+    let dirGPS = (pedido.direccionOriginal || pedido.cliente?.direccionOriginal || pedido.cliente?.direccion || pedido.direccion || '').trim();
+    // Si todavía está en "Buscando..." lo dejamos vacío, repartidor igual recibe lat/lng
+    if(dirGPS==='Buscando dirección...' || dirGPS.startsWith('Buscando')) dirGPS = (pedido.cliente?.direccion || pedido.direccion || '').trim();
+    let dirCorr = (pedido.direccionCorregida || pedido.cliente?.direccionCorregida || '').trim();
+    let nombre = pedido.cliente?.nombre || pedido.nombre || '';
+    let telefono = pedido.cliente?.telefono || pedido.telefono || '';
+    let refTxt = pedido.cliente?.referencia || pedido.referencia || '';
+    let lat = pedido.cliente?.lat || pedido.lat || null;
+    let lng = pedido.cliente?.lng || pedido.lng || null;
+    // Si no hay lat en el pedido, busca en ubicaciones por IP
+    if((!lat || !lng) && pedido.ip && ubicacionesCache[pedido.ip]){ lat = ubicacionesCache[pedido.ip].lat; lng = ubicacionesCache[pedido.ip].lng; }
+    if((!lat || !lng) && ubicacionesCache['_ultima']){ lat = ubicacionesCache['_ultima'].lat; lng = ubicacionesCache['_ultima'].lng; }
+
     const payload = {
       id: pedido.id,
       numero: pedido.numero || `ST-${String(pedido.correlativo||0).padStart(4,'0')}`,
       correlativo: pedido.correlativo||0,
-      cliente: pedido.cliente || {nombre: pedido.nombre, telefono: pedido.telefono, direccion: pedido.direccion, referencia: pedido.referencia, lat: pedido.cliente?.lat, lng: pedido.cliente?.lng},
-      nombre: pedido.cliente?.nombre||pedido.nombre||'',
-      telefono: pedido.cliente?.telefono||pedido.telefono||'',
-      direccion: dirMostrar,
-      direccionOriginal: dirMostrar,
-      direccionCorregida: corr||'',
-      referencia: pedido.cliente?.referencia||pedido.referencia||'',
-      lat: pedido.cliente?.lat||pedido.lat||null,
-      lng: pedido.cliente?.lng||pedido.lng||null,
-      productos: pedido.productos,
-      total: pedido.total,
-      subtotal: pedido.subtotal||pedido.total,
-      envio: pedido.envio||pedido.costoEnvio||0,
+      cliente: { nombre: nombre, telefono: telefono, direccion: dirGPS, referencia: refTxt, lat: lat, lng: lng },
+      nombre: nombre,
+      telefono: telefono,
+      direccion: dirGPS,
+      direccionOriginal: dirGPS,
+      direccionCorregida: dirCorr,
+      referencia: refTxt,
+      lat: lat,
+      lng: lng,
+      ip: pedido.ip || pedido.ipCliente || '',
+      productos: pedido.productos || {},
+      total: pedido.total || 0,
+      subtotal: pedido.subtotal || pedido.total || 0,
+      envio: pedido.envio!=null ? pedido.envio : (pedido.costoEnvio||0),
       estado: 'listo',
       estadoCliente: 'preparando',
       estadoRepartidor: 'listo',
       listoEn: Date.now(),
-      timestamp: pedido.timestamp||Date.now(),
-      fecha: pedido.fecha,
-      hora: pedido.hora,
+      timestamp: pedido.timestamp || Date.now(),
+      fecha: pedido.fecha || '',
+      hora: pedido.hora || '',
       valorServicio: 45,
       distancia: '2.8 km',
       tiempoLlegada: '9 min'
     };
+    console.log('ENVIANDO A REPARTIDOR:', payload);
     await set(ref(dbRepartidor, 'pedidos_en_camino/'+pedido.id), payload);
-  }catch(e){ console.error(e); }
+    console.log('✅ LLEGÓ A REPARTIDOR:', pedido.id);
+  }catch(e){
+    console.error('❌ ERROR ENVIANDO A REPARTIDOR:', e);
+    alert('No se pudo enviar a repartidor: '+e.message+'\nRevisa reglas de santillos-repartidor');
+    throw e;
+  }
 }
 window.cambiarEstado=async function(id,nuevoEstado){
   const pedido = pedidosCache.find(p=>p.id===id) || pedidosTodosCache.find(p=>p.id===id);

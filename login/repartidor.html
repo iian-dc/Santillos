@@ -209,7 +209,6 @@ const dbPedidos = appPedidos.database();
 const dbRepartidor = appRepartidor.database();
 const dbHistorial = appHistorial.database();
 
-// MENÚ LATERAL REPARTIDOR
 window.goTo=function(id,el){
   let pagina = (id||'').toString().trim().replace(/\/+$/g,'').replace('.html/','.html').replace('.html','');
   if(pagina==='pedidos_activos'){
@@ -230,8 +229,13 @@ async function obtenerIP(){
 obtenerIP().then(ip=>ipCliente=ip);
 
 function init(){
+  // ENLACE ADMIN -> REPARTIDOR: escucha la misma ruta donde Admin escribe
+  // Admin: set( ref(dbRepartidor, 'pedidos_en_camino/'+id), payload )
+  // Repartidor: on('value', ref(dbRepartidor, 'pedidos_en_camino'))
+  console.log('REPARTIDOR ESCUCHANDO: santillos-repartidor / pedidos_en_camino');
   dbRepartidor.ref('pedidos_en_camino').on('value', snap=>{
     let data=snap.val()||{};
+    console.log('📦 LLEGÓ PEDIDO A REPARTIDOR:', data);
     let lista=Object.entries(data).map(([k,v])=>({firebaseId:k, ...v}));
     lista.sort((a,b)=>(a.correlativo||0)-(b.correlativo||0));
     if(!primer){
@@ -241,7 +245,7 @@ function init(){
     idsVistos=new Set(lista.map(x=>x.firebaseId)); primer=false; cache=lista; render();
     let badge=document.getElementById('countVivo');
     if(badge){ badge.style.display=lista.length>0?'inline-block':'none'; badge.innerText=lista.length; }
-  });
+  }, (err)=>{ console.error('ERROR ESCUCHANDO REPARTIDOR:', err); });
 }
 init();
 
@@ -420,7 +424,7 @@ window.cambiarEstado=function(id, estado){
         await dbHistorial.ref('historial_entregados/'+id).set(dataHistorial);
         await dbHistorial.ref('historial_general/'+id).set({...dataHistorial, tipo:'entregado'});
         await dbRepartidor.ref('pedidos_en_camino/'+id).remove();
-        await dbPedidos.ref('pedidos/'+id).update({estado:'entregado', estadoCliente:'entregado'});
+        await dbPedidos.ref('pedidos/'+id).update({estado:'entregado', estadoCliente:'entregado', estadoRepartidor:'entregado'});
         mostrarToast('entregado');
       }catch(e){
         console.error(e);
@@ -429,8 +433,9 @@ window.cambiarEstado=function(id, estado){
       }
     }else if(estado==='en_camino'){
       try{
-        await dbRepartidor.ref('pedidos_en_camino/'+id).update({estado:estado, estadoRepartidor:estado, actualizadoEn: Date.now()});
-        await dbPedidos.ref('pedidos/'+id).update({estado:'en_camino', estadoCliente:'en_camino'});
+        console.log('REPARTIDOR EN CAMINO:', id);
+        await dbRepartidor.ref('pedidos_en_camino/'+id).update({estado:'en_camino', estadoRepartidor:'en_camino', actualizadoEn: Date.now()});
+        await dbPedidos.ref('pedidos/'+id).update({estado:'en_camino', estadoCliente:'en_camino', estadoRepartidor:'en_camino'});
         mostrarToast('en_camino');
       }catch(e){ alert(e.message); }
     }

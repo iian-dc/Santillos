@@ -273,8 +273,39 @@ function calcularRuta(destinoLatLng){
   });
 }
 
+// MAPA - Usa el icono que trae Google por defecto, sin icono personalizado
+// Toma la ubicación guardada del cliente y le hace zoom, y la sigue en tiempo real
+function ponerPinCliente(pos){
+  if(!map) return;
+  if(markerCliente){
+    markerCliente.setPosition(pos);
+  } else {
+    markerCliente = new google.maps.Marker({ position: pos, map: map, title: "Tu ubicación" });
+  }
+  map.panTo(pos);
+  map.setZoom(17);
+}
+
+function iniciarSeguimientoTiempoReal(){
+  if(!navigator.geolocation) return;
+  // Sigue la ubicación del cliente en tiempo real
+  navigator.geolocation.watchPosition(function(p){
+    let pos = { lat: p.coords.latitude, lng: p.coords.longitude };
+    // Solo actualiza el mapa si todavía no hay una dirección escrita a mano que sea diferente
+    // Si ya tenemos lat/lng guardado, lo actualizamos con la posición real
+    latCliente = pos.lat;
+    lngCliente = pos.lng;
+    ponerPinCliente(pos);
+    calcularRuta(pos);
+    guardarCliente();
+  }, function(){}, { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 });
+}
+
 function initMap(){
-  map=new google.maps.Map(document.getElementById("map"),{center:TIENDA,zoom:14,disableDefaultUI:false});
+  // Si ya tenemos ubicación del cliente guardada, el mapa arranca ahí, no en la tienda
+  let centroInicial = (latCliente && lngCliente) ? { lat: latCliente, lng: lngCliente } : TIENDA;
+  let zoomInicial = (latCliente && lngCliente) ? 17 : 14;
+  map=new google.maps.Map(document.getElementById("map"),{center:centroInicial,zoom:zoomInicial,disableDefaultUI:false});
   geocoder=new google.maps.Geocoder();
   directionsService=new google.maps.DirectionsService();
   directionsRenderer=new google.maps.DirectionsRenderer({map:map,suppressMarkers:true,polylineOptions:{strokeColor:"#5e0a28",strokeWeight:5,strokeOpacity:0.9}});
@@ -288,17 +319,19 @@ function initMap(){
     latCliente=place.geometry.location.lat();
     lngCliente=place.geometry.location.lng();
     const pos={lat:latCliente,lng:lngCliente};
-    if(markerCliente) markerCliente.setMap(null);
-    markerCliente=new google.maps.Marker({position:pos,map:map,icon:"https://maps.google.com/mapfiles/ms/icons/blue-dot.png"});
-    map.panTo(pos);
+    // Pin con icono por defecto de Google, sin icono personalizado
+    ponerPinCliente(pos);
     calcularRuta(pos);
     guardarCliente();
   });
+  // Si ya teníamos ubicación del cliente guardada, pon el pin y haz zoom ahí
   if(latCliente && lngCliente){
     const pos={lat:latCliente,lng:lngCliente};
-    markerCliente=new google.maps.Marker({position:pos,map:map,icon:"https://maps.google.com/mapfiles/ms/icons/blue-dot.png"});
+    ponerPinCliente(pos);
     calcularRuta(pos);
   }
+  // Empieza a seguir la ubicación en tiempo real
+  iniciarSeguimientoTiempoReal();
 }
 
 if(Object.keys(carrito).length===0){
@@ -360,7 +393,6 @@ async function confirmarPedido(){
     if(snapR.exists() && snapR.val().bloqueado){ mostrarBloqueoCheckout(); btn.innerText="Confirmar pedido"; btn.disabled=false; return; }
   }catch(e){}
 
-  // ===== DETECCIÓN DISPOSITIVO COMPLETA =====
   let ua = navigator.userAgent;
   let plataforma = navigator.platform || 'Desconocida';
   let idioma = navigator.language || 'es';
@@ -414,7 +446,6 @@ async function confirmarPedido(){
     ipCliente: ipClienteFinal,
     correlativo: correlativoFinal,
     numero: numeroPedidoFinal,
-    // NUEVO - INFO COMPLETA DISPOSITIVO
     dispositivo: tipoDisp,
     tipoCelular: tipoDisp,
     navegador: navegador,

@@ -55,10 +55,14 @@ body{background:#0f0f0f;color:#fff;padding-bottom:100px;max-width:500px;margin:0
 .bloqueo-card h2{font-size:18px;font-weight:900;margin-bottom:8px}
 .bloqueo-card p{font-size:13px;color:#aaa;line-height:1.5;margin-bottom:18px}
 .btn-llamar-rest{width:100%;background:#5e0a28;color:#fff;border:none;padding:14px;border-radius:14px;font-weight:800;font-size:13px;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;text-decoration:none}
+.debug-box{background:#fff;color:#111;font-size:11px;padding:10px;margin:10px;border-radius:10px;line-height:1.5;white-space:pre-wrap}
 </style>
 </head>
 <body>
 <div class="header-portada"><img class="portada-img" id="portadaImg" src="https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=900&q=80" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1550547660-d9450f859349?w=900&q=80'"><div class="status-neon">● ABIERTO</div><div class="header-content"><div class="logo-circle"><img id="logoImg" src="" style="display:none" onerror="this.style.display='none';document.getElementById('logoTxt').style.display='block'"><div id="logoTxt">S</div></div><div class="nombre-rest" id="nombreRest">Santillos</div><div class="sub-rest">DOLORES HIDALGO - COMIDA RAPIDA</div></div></div>
+<div id="debug" class="debug-box">Cargando...
+Categorías: ?
+Productos: ?</div>
 <div class="categorias" id="categorias"></div>
 <div class="productos" id="productos"></div>
 <div class="img-viewer-overlay" id="imgViewer" onclick="cerrarViewer()"><div class="img-viewer-card" onclick="event.stopPropagation()"><button class="btn-close-img" onclick="cerrarViewer()"><i class="fa-solid fa-xmark"></i></button><img id="viewerImg" src=""></div></div>
@@ -74,10 +78,6 @@ body{background:#0f0f0f;color:#fff;padding-bottom:100px;max-width:500px;margin:0
 </div>
 
 <script>
-/* VINCULADO A SANTILLOS-MENU - ESTRUCTURA REAL DE TU FIREBASE:
-   categorias: { "-P3ph...": { nombre: "Combos", timestamp } }
-   productos:  { "-P3ph...": { categoria: "Combos", nombre: "fucsion", precio: 100, imagen, disponible: true } }
-*/
 const firebaseConfigMenu={
   apiKey:"AIzaSyCvnHeXuZZ-2IOF3Oas09VNYJK_HLLkau8",
   authDomain:"santillos-menu.firebaseapp.com",
@@ -110,7 +110,14 @@ const dbMenu = appMenu.database();
 const dbPedidos = appPedidos.database();
 const dbHistorial = appHistorial.database();
 
-if(!localStorage.getItem('santillos_ubicacion_ok')){ window.location.href="index.html"; }
+function setDebug(msg){
+  let el=document.getElementById('debug');
+  if(el) el.innerText=msg;
+  console.log('[DEBUG SANTILLOS]', msg);
+}
+
+// NO te saca a index si no hay ubicación, para poder probar el menú directo
+// if(!localStorage.getItem('santillos_ubicacion_ok')){ window.location.href="index.html"; }
 
 let sessionId = localStorage.getItem('santillos_session_id');
 if(!sessionId){
@@ -124,6 +131,11 @@ let categoriaActiva=null;
 let carrito={};
 let cantidades={};
 let productosCrudos={};
+let debugCats=0, debugProds=0, debugError='';
+
+function actualizarDebug(){
+  setDebug('Firebase: santillos-menu\nCategorías leídas: '+debugCats+'\nProductos leídos: '+debugProds+'\nCategoría activa: '+(categoriaActiva||'ninguna')+'\nError: '+(debugError||'ninguno')+'\n\nSi dice 0 y 0, el problema es permisos o que no subiste este archivo.');
+}
 
 try{ carrito = JSON.parse(localStorage.getItem('santillos_carrito_v3')|| localStorage.getItem('santillos_carrito')||'{}'); }catch(e){ carrito={}; }
 try{ cantidades = JSON.parse(localStorage.getItem('santillos_cantidades_v3')|| localStorage.getItem('santillos_cantidades')||'{}'); }catch(e){ cantidades={}; }
@@ -210,7 +222,7 @@ function renderCategorias(){
   const b=document.createElement('button');
   b.className='cat-btn'+(c===categoriaActiva?' active':'');
   b.innerText=c;
-  b.onclick=()=>{ categoriaActiva=c; renderCategorias(); renderProductos(); };
+  b.onclick=()=>{ categoriaActiva=c; renderCategorias(); renderProductos(); actualizarDebug(); };
   d.appendChild(b);
  });
 }
@@ -228,11 +240,11 @@ function reconstruirMenu(){
       disp:p.disponible!==false && p.disp!==false
     });
   });
-  // Si hay productos de una categoría que no está en categorias, agrégala también
   Object.keys(menuData).forEach(c=>{ if(!categoryOrder.includes(c)) categoryOrder.push(c); });
   if(!categoriaActiva && categoryOrder.length>0) categoriaActiva=categoryOrder[0];
   renderCategorias();
   renderProductos();
+  actualizarDebug();
 }
 
 function renderProductos(){
@@ -320,12 +332,12 @@ function guardar(){
   }catch(e){}
 }
 
-// CATEGORÍAS DESDE santillos-menu / categorias -> { id: {nombre: "Combos"} }
+// CATEGORÍAS - santillos-menu / categorias
 dbMenu.ref('categorias').on('value', snap=>{
-  if(!snap.exists()) return;
+  console.log('CATEGORIAS SNAP', snap.val());
+  if(!snap.exists()){ debugCats=0; actualizarDebug(); return; }
   let val = snap.val();
   let lista = [];
-  // Puede venir como objeto {id:{nombre}} o como array ["Combos"]
   if(Array.isArray(val)){
     lista = val.filter(Boolean).map(v=> typeof v==='string' ? v : (v.nombre||'')).filter(Boolean);
   } else {
@@ -334,24 +346,30 @@ dbMenu.ref('categorias').on('value', snap=>{
       else if(c && c.nombre) lista.push(c.nombre);
     });
   }
+  debugCats=lista.length;
   if(lista.length>0){
     categoryOrder = lista;
     if(!categoriaActiva) categoriaActiva=categoryOrder[0];
     reconstruirMenu();
   }
-});
+  actualizarDebug();
+}, err=>{ debugError=err.message; actualizarDebug(); });
 
-// PRODUCTOS DESDE santillos-menu / productos -> { id: {categoria, nombre, precio, imagen, disponible} }
+// PRODUCTOS - santillos-menu / productos
 dbMenu.ref('productos').on('value', snap=>{
+  console.log('PRODUCTOS SNAP', snap.val());
   if(!snap.exists()){
+    debugProds=0;
     document.getElementById('productos').innerHTML='<div style="text-align:center;padding:30px;color:#999">No hay productos</div>';
+    actualizarDebug();
     return;
   }
   productosCrudos = snap.val()||{};
+  debugProds = Object.keys(productosCrudos).length;
   reconstruirMenu();
-});
+}, err=>{ debugError=err.message; actualizarDebug(); });
 
-// LOGO Y PORTADA DESDE santillos-menu / config (si existe)
+// CONFIG
 dbMenu.ref('config').on('value', snap=>{
   if(!snap.exists()) return;
   const cfg = snap.val();
@@ -366,6 +384,7 @@ dbMenu.ref('config').on('value', snap=>{
   if(cfg.nombre) document.getElementById('nombreRest').innerText=cfg.nombre;
 });
 
+actualizarDebug();
 function abrirViewer(src){ if(!src) return; document.getElementById('viewerImg').src=src; document.getElementById('imgViewer').classList.add('show'); }
 function cerrarViewer(){ document.getElementById('imgViewer').classList.remove('show'); }
 </script>

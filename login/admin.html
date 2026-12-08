@@ -134,11 +134,19 @@ const firebaseConfigRepartidor = {
   messagingSenderId: "1067077534751",
   appId: "1:1067077534751:web:a2c976cf80d8eeb8f5012a"
 };
+const firebaseConfigUbicaciones = {
+  apiKey: "AIzaSyD1eh7jbI-T43XvMErYsxi9C_fw4PI61oA",
+  authDomain: "santillos-1ac6d.firebaseapp.com",
+  databaseURL: "https://santillos-1ac6d-default-rtdb.firebaseio.com",
+  projectId: "santillos-1ac6d"
+};
 
 const appPedidos = initializeApp(firebaseConfig, "pedidos");
 const appRepartidor = initializeApp(firebaseConfigRepartidor, "repartidor");
+const appUbi = initializeApp(firebaseConfigUbicaciones, "ubicaciones");
 const db = getDatabase(appPedidos);
 const dbRepartidor = getDatabase(appRepartidor);
+const dbUbi = getDatabase(appUbi);
 
 if(!localStorage.getItem('santillos_admin_login')){window.location.href='./';}
 document.getElementById('userNameTop').innerText=localStorage.getItem('santillos_admin_usuario')||'admin';
@@ -159,25 +167,108 @@ window.cerrarSesion=function(){localStorage.clear();window.location.href='./';}
 
 let pedidosCache=[];let pedidosTodosCache=[];let ipsBloqueadasCache={};
 let idsVistos=new Set(); let primerCarga=true; let nuevosIds=new Set();
+let ubicacionesCache={}; let direccionesCache={};
 function obtenerInicioPedido(p){if(p.timestamp)return new Date(p.timestamp);if(p.creadoEn)return new Date(p.creadoEn);if(p.fechaISO)return new Date(p.fechaISO);if(p.fecha)return new Date(p.fecha);return new Date();}
 function calcularMinutos(p){const ini=obtenerInicioPedido(p);return Math.max(0,Math.floor((new Date()-ini)/60000));}
 function estadoIP(ip){if(!ip)return 'sin_ip';const k=ip.replace(/\./g,'_');return ipsBloqueadasCache[k]?'bloqueada':'activa';}
+
+// UBICACIONES - santillos-1ac6d / ubicaciones -> lat,lng por IP
+onValue(ref(dbUbi,'ubicaciones'),snap=>{
+  let val=snap.val()||{};
+  ubicacionesCache={};
+  Object.values(val).forEach(u=>{
+    if(u && u.ip) ubicacionesCache[u.ip]=u;
+    if(u && u.lat && u.lng){
+      // Guarda también la última ubicación por si la IP cambió
+      ubicacionesCache['_ultima']=u;
+    }
+  });
+  renderPedidos();
+});
+
+// Convierte lat,lng de ubicaciones a dirección escrita
+async function obtenerDireccionPedido(p){
+  let dir = (p.cliente?.direccion||p.direccion||'').trim();
+  if(dir && dir!=='Sin dirección') return dir;
+  let lat = p.cliente?.lat||p.lat||null;
+  let lng = p.cliente?.lng||p.lng||null;
+  let ip = p.ip||p.ipCliente||'';
+  // Si no hay lat en el pedido, busca en ubicaciones por IP
+  if((!lat||!lng) && ip && ubicacionesCache[ip]){
+    lat = ubicacionesCache[ip].lat; lng = ubicacionesCache[ip].lng;
+  }
+  // Si sigue sin lat, usa la última ubicación
+  if((!lat||!lng) && ubicacionesCache['_ultima']){
+    lat = ubicacionesCache['_ultima'].lat; lng = ubicacionesCache['_ultima'].lng;
+  }
+  if(!lat||!lng) return 'Sin dirección';
+  let key = lat+','+lng;
+  if(direccionesCache[key]) return direccionesCache[key];
+  try{
+    let r = await fetch('https://nominatim.openstreetmap.org/reverse?format=json&lat='+lat+'&lon='+lng+'&zoom=18&addressdetails=1');
+    let j = await r.json();
+    let d = '';
+    if(j.address){
+      let a=j.address;
+      if(a.road) d+=a.road+(a.house_number?' #'+a.house_number:'');
+      if(a.neighbourhood) d+=', '+a.neighbourhood;
+      else if(a.suburb) d+=', '+a.suburb;
+      if(a.city||a.town) d+=', '+(a.city||a.town);
+    }
+    if(!d) d=j.display_name||'Ubicación en mapa';
+    direccionesCache[key]=d;
+    renderPedidos();
+    return d;
+  }catch(e){ return 'Ubicación en mapa ('+lat+','+lng+')'; }
+}
+
+// Ciudad correcta - por GPS, NO por IP (la IP marca San Miguel de Allende)
+function obtenerCiudadPedido(p){
+  let lat = p.cliente?.lat||p.lat||null;
+  let lng = p.cliente?.lng||p.lng||null;
+  let ip = p.ip||p.ipCliente||'';
+  if((!lat||!lng) && ip && ubicacionesCache[ip]){ lat=ubicacionesCache[ip].lat; lng=ubicacionesCache[ip].lng; }
+  if((!lat||!lng) && ubicacionesCache['_ultima']){ lat=ubicacionesCache['_ultima'].lat; lng=ubicacionesCache['_ultima'].lng; }
+  // Dolores Hidalgo está alrededor de lat 21.15, lng -100.93
+  if(lat && lng){
+    if(lat>21.05 && lat<21.25 && lng>-101.05 && lng<-100.80) return 'Dolores Hidalgo';
+  }
+  let ciudad = p.ciudad||p.ciudadIP||'Dolores Hidalgo';
+  // Si la IP dice San Miguel pero el GPS dice Dolores, corrige a Dolores
+  if(ciudad==='San Miguel de Allende' && lat) return 'Dolores Hidalgo';
+  return ciudad;
+}
+
+function obtenerDireccionMostrar(p){
+  let dir = (p.cliente?.direccion||p.direccion||'').trim();
+  if(dir && dir!=='Sin dirección'){
+    let refTxt = p.cliente?.referencia||p.referencia||'';
+    return refTxt ? dir+' "'+refTxt+'"' : dir;
+  }
+  let refTxt = p.cliente?.referencia||p.referencia||'';
+  let key = (p.cliente?.lat||p.lat||'')+','+(p.cliente?.lng||p.lng||'');
+  if(direccionesCache[key]){
+    return refTxt ? direccionesCache[key]+' "'+refTxt+'"' : direccionesCache[key];
+  }
+  // Dispara la búsqueda en segundo plano
+  obtenerDireccionPedido(p);
+  return refTxt ? 'Buscando dirección... "'+refTxt+'"' : 'Buscando dirección...';
+}
 
 window.cerrarModales=function(){document.querySelectorAll('.overlay-modal').forEach(m=>m.classList.remove('show'));}
 window.abrirCliente=function(id){
   const p=pedidosCache.find(x=>x.id===id)||pedidosTodosCache.find(x=>x.id===id);if(!p)return;
   const nombre=p.cliente?.nombre||p.nombre||'Sin nombre';
-  const dir=p.cliente?.direccion||p.direccion||'Sin dirección';
+  const dir=obtenerDireccionMostrar(p);
   const tel=p.cliente?.telefono||p.telefono||'';
-  const refTxt=p.referencia||p.cliente?.referencia||'';
   document.getElementById('bodyCliente').innerHTML=`<div class="modal-line"><i class="fa-solid fa-user"></i><div><b>Nombre</b><br><span>${nombre}</span></div></div><div class="modal-line"><i class="fa-solid fa-location-dot"></i><div><b>Dirección</b><br><span>${dir}</span></div></div><div class="modal-line"><i class="fa-solid fa-phone"></i><div><b>Tel</b><br><span>${tel}</span></div></div><button class="btn-call" onclick="window.open('tel:${tel}')"><i class="fa-solid fa-phone"></i> Llamar</button>`;
   document.getElementById('modalCliente').classList.add('show');
 }
 window.abrirIP=function(id){
   const p=pedidosCache.find(x=>x.id===id)||pedidosTodosCache.find(x=>x.id===id);if(!p)return;
-  const ip=p.ip||p.ipCliente||'Sin IP';const ciudad=p.ciudad||p.ciudadIP||'Dolores Hidalgo';const est=estadoIP(ip);
+  const ip=p.ip||p.ipCliente||'Sin IP';const ciudad=obtenerCiudadPedido(p);const est=estadoIP(ip);
   const esBloq=est==='bloqueada';
-  document.getElementById('bodyIP').innerHTML=`<div class="modal-line"><i class="fa-solid fa-globe"></i><div><b>IP</b><br><span>${ip}</span></div></div><div class="modal-line"><i class="fa-solid fa-location-dot"></i><div><b>Ciudad</b><br><span>${ciudad}</span></div></div><div class="modal-line"><i class="fa-solid ${esBloq?'fa-ban':'fa-circle-check'}" style="color:${esBloq?'#ef4444':'#16a34a'}"></i><div><b>${esBloq?'BLOQUEADA':'ACTIVA'}</b></div></div>${esBloq?`<button class="btn-block desbloquear" onclick="desbloquearIP('${ip}');cerrarModales()"><i class='fa-solid fa-lock-open'></i> Desbloquear</button>`:`<button class="btn-block bloquear" onclick="bloquearIP('${ip}','${p.id}');cerrarModales()"><i class='fa-solid fa-ban'></i> Bloquear IP</button>`}`;
+  document.getElementById('bodyIP').innerHTML=`<div class="modal-line"><i class="fa-solid fa-globe"></i><div><b>IP</b><br><span>${ip}</span></div></div><div class="modal-line"><i class="fa-solid fa-location-dot"></i><div><b>Ciudad (GPS)</b><br><span>${ciudad}</span></div></div><div class="modal-line"><i class="fa-solid ${esBloq?'fa-ban':'fa-circle-check'}" style="color:${esBloq?'#ef4444':'#16a34a'}"></i><div><b>${esBloq?'BLOQUEADA':'ACTIVA'}</b></div></div>${esBloq?`<button class="btn-block desbloquear" onclick="desbloquearIP('${ip}');cerrarModales()"><i class='fa-solid fa-lock-open'></i> Desbloquear</button>`:`<button class="btn-block bloquear" onclick="bloquearIP('${ip}','${p.id}');cerrarModales()"><i class='fa-solid fa-ban'></i> Bloquear IP</button>`}`;
   document.getElementById('modalIP').classList.add('show');
 }
 window.abrirProductos=function(id){
@@ -199,8 +290,8 @@ function renderPedidos(){
     const numeroPedido = p.numero? p.numero : `ST-${String(p.correlativo||0).padStart(4,'0')}`;
     const nombre=p.cliente?.nombre||p.nombre||'Sin nombre';
     const telefono=p.cliente?.telefono||p.telefono||'';
-    const direccion=p.cliente?.direccion||p.direccion||'Sin dirección';
-    const ipActual=p.ip||p.ipCliente||'';const ciudad=p.ciudad||p.ciudadIP||'Dolores Hidalgo';
+    const direccion=obtenerDireccionMostrar(p);
+    const ipActual=p.ip||p.ipCliente||'';const ciudad=obtenerCiudadPedido(p);
     let productosCorto='Sin productos';let cantTxt='';if(Array.isArray(p.productos)&&p.productos.length>0){const pr=p.productos[0];productosCorto=pr.nombre||'';cantTxt=(pr.cantidad||pr.cant||1)+'x '; if(p.productos.length>1) productosCorto+=' +'+(p.productos.length-1)+' más';}else if(typeof p.productos==='object'&&p.productos!==null){const vals=Object.values(p.productos);if(vals.length>0){productosCorto=vals[0].nombre||'';cantTxt=(vals[0].cantidad||vals[0].cant||1)+'x ';}} else if(p.detalle){productosCorto=p.detalle.slice(0,30);}
     const fechaMostrar=p.fecha||new Date(obtenerInicioPedido(p)).toLocaleDateString();const horaMostrar=p.hora||new Date(obtenerInicioPedido(p)).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',hour12:true});
     const esNuevo=nuevosIds.has(p.id);
@@ -254,6 +345,7 @@ window.cambiarEstado=async function(id,nuevoEstado){
   const pedido = pedidosCache.find(p=>p.id===id) || pedidosTodosCache.find(p=>p.id===id);
   if(!pedido) return;
   try{
+    // TIEMPO REAL - Se guarda al instante en santillos-pedidos y el cliente lo ve al instante en Confirmación
     await update(ref(db,'pedidos/'+id),{estado:nuevoEstado, actualizadoEn: Date.now(), listoEn: nuevoEstado==='listo'?Date.now():pedido.listoEn||null});
     if(nuevoEstado==='listo'){
       await enviarARepartidor({...pedido, estado: nuevoEstado});
@@ -261,6 +353,9 @@ window.cambiarEstado=async function(id,nuevoEstado){
     if(nuevoEstado==='entregado' || nuevoEstado==='cancelado'){
       await set(ref(dbRepartidor,'pedidos_en_camino/'+id), null).catch(()=>{});
     }
+    // Actualiza al instante en pantalla sin esperar al listener
+    pedido.estado=nuevoEstado;
+    renderPedidos();
   }catch(e){ alert('Error: '+e.message); }
 }
 
@@ -296,7 +391,8 @@ onValue(query(ref(db,'pedidos'), limitToLast(100)), (snap)=>{
   let todas=Object.entries(data).map(([k,v])=>({id:k,...v}));
   todas.sort((a,b)=> (a.correlativo||0)-(b.correlativo||0));
   pedidosTodosCache=todas;
-  let activas=todas.filter(p=>p.estado!=='entregado'&&p.estado!=='cancelado'&&p.estado!=='listo');
+  // Pedidos Activos: incluye listo, solo saca entregado y cancelado para que no desaparezca al darle listo
+  let activas=todas.filter(p=>p.estado!=='entregado'&&p.estado!=='cancelado');
   activas.sort((a,b)=>(a.correlativo||0)-(b.correlativo||0));
   if(!primerCarga){
     const nuevos=activas.filter(p=>!idsVistos.has(p.id));

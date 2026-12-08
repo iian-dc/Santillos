@@ -139,7 +139,8 @@ map=new google.maps.Map(document.getElementById("map"),{center:centroInicial,zoo
 geocoder=new google.maps.Geocoder();
 directionsService=new google.maps.DirectionsService();
 directionsRenderer=new google.maps.DirectionsRenderer({map:map,suppressMarkers:true,polylineOptions:{strokeColor:"#5e0a28",strokeWeight:5,strokeOpacity:0.9}});
-markerTienda=new google.maps.Marker({position:TIENDA,map:map,title:"Santillos - Restaurante",icon:{url:"https://maps.google.com/mapfiles/ms/icons/restaurant.png",scaledSize:new google.maps.Size(32,32)}});
+// RESTAURANTE - Casita de GitHub, sin fondo blanco, chiquita
+markerTienda=new google.maps.Marker({position:TIENDA,map:map,title:"Santillos",icon:{url:"santillos-casa-sin-fondo.png",scaledSize:new google.maps.Size(38,34),anchor:new google.maps.Point(19,34)}});
 if(latCliente&&lngCliente){let pos={lat:latCliente,lng:lngCliente};ponerPinCliente(pos);calcularRuta(pos);}
 iniciarSeguimientoTiempoReal();
 }

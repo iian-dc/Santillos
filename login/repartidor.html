@@ -5,10 +5,9 @@
 <title>Panel Repartidor - Santillos</title>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"/>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://maps.googleapis.com/maps/api/js?key=AIzaSyC0Y1TKsFWX-byB6ws_m2ldJ0P7Gs8k4N4&libraries=places"></script>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;font-family:'Poppins',sans-serif}
 body{background:#f7f3f6;color:#222;min-height:100vh;display:flex}
@@ -102,7 +101,6 @@ body{background:#f7f3f6;color:#222;min-height:100vh;display:flex}
 .mapa-bottom{background:#fff;padding:12px 14px;display:flex;gap:8px;border-top:1px solid #eee}
 .btn-ir-google{flex:1;background:#22c55e;color:#fff;border:none;padding:13px;border-radius:12px;font-weight:800;font-size:13px;cursor:pointer}
 .btn-cerrar2{flex:1;background:#f3f4f6;color:#333;border:none;padding:13px;border-radius:12px;font-weight:800;font-size:13px;cursor:pointer}
-.leaflet-control-attribution{display:none!important}
 .confirm-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.45);backdrop-filter:blur(5px);z-index:10000;display:none;align-items:center;justify-content:center;padding:16px}
 .confirm-overlay.show{display:flex}
 .confirm-card{background:#fff;border-radius:20px;width:100%;max-width:340px;padding:20px 18px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,0.2);animation:pop 0.3s ease}
@@ -165,7 +163,7 @@ body{background:#f7f3f6;color:#222;min-height:100vh;display:flex}
 
 <div class="modal-mapa" id="modalMapa">
   <div class="mapa-top"><div><b id="tituloMapa">Ruta de entrega</b><br><span id="subMapa">Tu ubicación en tiempo real</span></div><button class="btn-cerrar-mapa" onclick="cerrarMapa()"><i class="fa-solid fa-xmark"></i></button></div>
-  <div id="mapaRuta" class="mapa-frame" style="height:100%"></div>
+  <div id="mapaGoogle" class="mapa-frame" style="height:100%"></div>
   <div class="mapa-bottom"><button class="btn-cerrar2" onclick="cerrarMapa()">Cerrar</button><button class="btn-ir-google" id="btnIrGoogle"><i class="fa-solid fa-location-arrow"></i> Ir con Google Maps</button></div>
 </div>
 
@@ -206,7 +204,7 @@ window.goTo=function(id,el){
 }
 let cache=[]; let idsVistos=new Set(); let primer=true; let nuevos=new Set(); let expandidos=new Set();
 let cancelIdActual=null; let motivoSeleccionado=''; let ipCliente='';
-let mapa=null; let marcadorRepartidor=null; let marcadorDestino=null; let lineaRuta=null; let watchId=null; let destinoActual=null;
+let mapaGoogle=null; let marcadorRepartidor=null; let directionsRenderer=null; let directionsService=null; let watchId=null;
 async function obtenerIP(){try{ let r=await fetch('https://api.ipify.org?format=json'); let d=await r.json(); return d.ip||''; }catch(e){ return 'sin-ip'; }}
 obtenerIP().then(ip=>ipCliente=ip);
 function init(){
@@ -226,44 +224,22 @@ function init(){
 init();
 let ctx=null; function sonar(){ try{ if(!ctx) ctx=new (window.AudioContext||window.webkitAudioContext)(); const t=ctx.currentTime; [0,0.3].forEach((d,i)=>{ const o=ctx.createOscillator(); const g=ctx.createGain(); o.frequency.setValueAtTime(i?1200:900, t+d); o.frequency.exponentialRampToValueAtTime(i?900:700, t+d+0.3); g.gain.setValueAtTime(0,t+d); g.gain.linearRampToValueAtTime(0.9,t+d+0.02); g.gain.exponentialRampToValueAtTime(0.01,t+d+0.5); o.connect(g); g.connect(ctx.destination); o.start(t+d); o.stop(t+d+0.6); }); if(navigator.vibrate) navigator.vibrate([200,100,200]); }catch(e){} }
 function timeAgo(ts){ if(!ts) return 'Ahora'; let diff=Math.floor((Date.now()-ts)/60000); if(diff<1) return 'Ahora'; if(diff<60) return `Hace ${diff} min`; return `Hace ${Math.floor(diff/60)} h`; }
-function limpiarDireccionMapa(dir){
-  // Solo calles y colonias: quita negocios, etc. Nominatim ya devuelve solo calle/colonia
-  return (dir||'').replace(/, México.*$/,'').trim();
-}
-// MAPA LIMPIO - Solo calles y colonias, sin negocios
-function crearMapaBase(lat,lng){
-  if(mapa){ mapa.remove(); mapa=null; }
-  mapa=L.map('mapaRuta').setView([lat,lng],15);
-  // CartoDB Positron: mapa limpio, solo calles y colonias, sin nombres de negocios
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',{maxZoom:19}).addTo(mapa);
-  return mapa;
-}
-async function geocodificar(dir){
-  try{
-    let r=await fetch('https://nominatim.openstreetmap.org/search?format=json&q='+encodeURIComponent(dir+', Dolores Hidalgo, Guanajuato')+'&limit=1');
-    let j=await r.json();
-    if(j && j.length>0) return {lat:parseFloat(j[0].lat), lng:parseFloat(j[0].lon)};
-  }catch(e){}
-  return null;
-}
-async function trazarRuta(origenLat,origenLng,destLat,destLng){
-  try{
-    let r=await fetch(`https://router.project-osrm.org/route/v1/driving/${origenLng},${origenLat};${destLng},${destLat}?overview=full&geometries=geojson`);
-    let j=await r.json();
-    if(j.routes && j.routes.length>0){
-      let coords=j.routes[0].geometry.coordinates.map(c=>[c[1],c[0]]);
-      if(lineaRuta) mapa.removeLayer(lineaRuta);
-      lineaRuta=L.polyline(coords,{color:'#5c0f2a',weight:5,opacity:0.9}).addTo(mapa);
-      mapa.fitBounds(lineaRuta.getBounds(),{padding:[30,30]});
-      return true;
-    }
-  }catch(e){ console.error(e); }
-  if(lineaRuta) mapa.removeLayer(lineaRuta);
-  lineaRuta=L.polyline([[origenLat,origenLng],[destLat,destLng]],{color:'#5c0f2a',weight:4,dashArray:'8,8'}).addTo(mapa);
-  mapa.fitBounds(lineaRuta.getBounds(),{padding:[30,30]});
-  return false;
-}
-function abrirRuta(titulo, subtitulo, destLat, destLng, destTexto){
+function limpiarDireccionMapa(dir){ return (dir||'').replace(/, México.*$/,'').trim(); }
+// MAPA DE GOOGLE - Solo calles y colonias, sin negocios
+const ESTILO_GOOGLE_SIN_NEGOCIOS=[
+  {featureType:'poi', stylers:[{visibility:'off'}]},
+  {featureType:'poi.business', stylers:[{visibility:'off'}]},
+  {featureType:'poi.medical', stylers:[{visibility:'off'}]},
+  {featureType:'poi.school', stylers:[{visibility:'off'}]},
+  {featureType:'poi.attraction', stylers:[{visibility:'off'}]},
+  {featureType:'poi.place_of_worship', stylers:[{visibility:'off'}]},
+  {featureType:'transit', stylers:[{visibility:'off'}]},
+  {featureType:'administrative', elementType:'labels', stylers:[{visibility:'on'}]},
+  {featureType:'road', elementType:'labels', stylers:[{visibility:'on'}]},
+  {featureType:'administrative.locality', elementType:'labels', stylers:[{visibility:'on'}]},
+  {featureType:'administrative.neighborhood', elementType:'labels', stylers:[{visibility:'on'}]}
+];
+function abrirRutaGoogle(titulo, subtitulo, destLat, destLng, destTexto){
   document.getElementById('tituloMapa').innerText=titulo;
   document.getElementById('subMapa').innerText=subtitulo;
   document.getElementById('modalMapa').classList.add('show');
@@ -271,35 +247,45 @@ function abrirRuta(titulo, subtitulo, destLat, destLng, destTexto){
     window.open('https://www.google.com/maps/dir/?api=1&origin=My+Location&destination='+destLat+','+destLng,'_blank');
   };
   if(!navigator.geolocation){ alert('Activa tu GPS'); return; }
-  // Ubicación del repartidor en TIEMPO REAL
-  navigator.geolocation.getCurrentPosition(async (pos)=>{
+  navigator.geolocation.getCurrentPosition((pos)=>{
     let oLat=pos.coords.latitude, oLng=pos.coords.longitude;
-    crearMapaBase(oLat,oLng);
-    if(marcadorRepartidor) marcadorRepartidor=null;
-    marcadorRepartidor=L.circleMarker([oLat,oLng],{radius:10,color:'#fff',fillColor:'#22c55e',fillOpacity:1,weight:3}).addTo(mapa).bindPopup('Tu ubicación');
-    marcadorDestino=L.marker([destLat,destLng]).addTo(mapa).bindPopup(destTexto);
-    await trazarRuta(oLat,oLng,destLat,destLng);
-    // Seguir en tiempo real mientras el mapa está abierto
+    // Mapa de Google, mismo de antes, solo sin negocios
+    mapaGoogle=new google.maps.Map(document.getElementById('mapaGoogle'),{
+      center:{lat:oLat,lng:oLng},
+      zoom:15,
+      styles: ESTILO_GOOGLE_SIN_NEGOCIOS,
+      disableDefaultUI:false,
+      mapTypeControl:false
+    });
+    marcadorRepartidor=new google.maps.Marker({position:{lat:oLat,lng:oLng}, map:mapaGoogle, title:'Tu ubicación', icon:{path:google.maps.SymbolPath.CIRCLE, scale:10, fillColor:'#22c55e', fillOpacity:1, strokeColor:'#fff', strokeWeight:3}});
+    new google.maps.Marker({position:{lat:destLat,lng:destLng}, map:mapaGoogle, title:destTexto});
+    directionsService=new google.maps.DirectionsService();
+    directionsRenderer=new google.maps.DirectionsRenderer({map:mapaGoogle, suppressMarkers:true, polylineOptions:{strokeColor:'#5c0f2a', strokeWeight:5}});
+    // Ruta real de Google: tu ubicación -> destino
+    directionsService.route({origin:{lat:oLat,lng:oLng}, destination:{lat:destLat,lng:destLng}, travelMode:google.maps.TravelMode.DRIVING}, (res,status)=>{
+      if(status==='OK'){ directionsRenderer.setDirections(res); } 
+    });
+    // Ubicación del repartidor en TIEMPO REAL
     if(watchId) navigator.geolocation.clearWatch(watchId);
-    watchId=navigator.geolocation.watchPosition(async (p2)=>{
+    watchId=navigator.geolocation.watchPosition((p2)=>{
       let nLat=p2.coords.latitude, nLng=p2.coords.longitude;
-      if(marcadorRepartidor) marcadorRepartidor.setLatLng([nLat,nLng]);
-      await trazarRuta(nLat,nLng,destLat,destLng);
-    },null,{enableHighAccuracy:true,maximumAge:3000});
-  },()=>{ alert('Activa tu GPS para ver la ruta'); }, {enableHighAccuracy:true});
+      if(marcadorRepartidor) marcadorRepartidor.setPosition({lat:nLat,lng:nLng});
+      directionsService.route({origin:{lat:nLat,lng:nLng}, destination:{lat:destLat,lng:destLng}, travelMode:google.maps.TravelMode.DRIVING}, (res2,status2)=>{
+        if(status2==='OK'){ directionsRenderer.setDirections(res2); }
+      });
+    },null,{enableHighAccuracy:true, maximumAge:3000});
+  },()=>{ alert('Activa tu GPS para ver la ruta'); },{enableHighAccuracy:true});
 }
 window.cerrarMapa=function(){
   document.getElementById('modalMapa').classList.remove('show');
   if(watchId){ navigator.geolocation.clearWatch(watchId); watchId=null; }
-  if(mapa){ setTimeout(()=>{ mapa.remove(); mapa=null; },200); }
+  if(directionsRenderer){ directionsRenderer.setMap(null); directionsRenderer=null; }
+  mapaGoogle=null;
 }
-// ÍCONO DE MAPA AL LADO DE LA DIRECCIÓN - Ruta a RECOGER en Santillos
 window.abrirRutaRecoger=function(id){
-  // Recoger en Santillos - Dolores Hidalgo
-  let sLat=21.1550, sLng=-100.9340;
-  abrirRuta('Ruta para recoger','Santillos - Dolores Hidalgo',sLat,sLng,'Santillos - Recoger pedido');
+  // Recoger en Santillos - Dolores Hidalgo - Google Maps
+  abrirRutaGoogle('Ruta para recoger','Santillos - Dolores Hidalgo',21.1550,-100.9340,'Santillos - Recoger pedido');
 }
-// INICIAR RECORRIDO - Ruta a ENTREGAR al cliente
 window.iniciarRecorrido=async function(id){
   const p=cache.find(x=>x.firebaseId===id); if(!p) return;
   const cliente=p.cliente||{};
@@ -309,10 +295,13 @@ window.iniciarRecorrido=async function(id){
   let dLat=cliente.lat||p.lat||null;
   let dLng=cliente.lng||p.lng||null;
   if(!dLat || !dLng){
-    let geo=await geocodificar(destino);
-    if(geo){ dLat=geo.lat; dLng=geo.lng; } else { dLat=21.1550; dLng=-100.9340; }
+    try{
+      let r=await fetch('https://nominatim.openstreetmap.org/search?format=json&q='+encodeURIComponent(destino+', Dolores Hidalgo, Guanajuato')+'&limit=1');
+      let j=await r.json();
+      if(j && j.length>0){ dLat=parseFloat(j[0].lat); dLng=parseFloat(j[0].lon); } else { dLat=21.1550; dLng=-100.9340; }
+    }catch(e){ dLat=21.1550; dLng=-100.9340; }
   }
-  abrirRuta('Ruta de entrega', destino, dLat, dLng, destino);
+  abrirRutaGoogle('Ruta de entrega', destino, dLat, dLng, destino);
 }
 function mostrarConfirm(tipo, onConfirm){
   const overlay=document.getElementById('overlayConfirm');
@@ -406,7 +395,7 @@ function render(){
     const envio = p.envio!=null ? p.envio : (p.costoEnvio||0);
     const esGratis = Number(envio||0)===0;
     const prodHtml = productos.map(pr=>`<div class="prod-item"><span class="prod-qty">${pr.cant||pr.cantidad||1}x</span><span class="prod-name">${pr.nombre}</span><span class="prod-price">$${Number(pr.precio||0)*Number(pr.cant||pr.cantidad||1)}</span></div>`).join('');
-    return `<div class="card ${esNuevo?'nuevo':''}"><div class="card-head"><div class="pedido-badge">Pedido #${idShort}</div><div class="meta-head"><span><i class="fa-regular fa-clock"></i> ${hace}</span></div></div><div class="card-body"><div class="col-rep"><div class="client-box"><div class="client-icon"><i class="fa-solid fa-user"></i></div><div class="client-info"><small>Cliente</small><b>${nombre}</b><span><i class="fa-solid fa-phone"></i> ${tel}</span></div><button class="btn-call" onclick="window.open('tel:${tel}')"><i class="fa-solid fa-phone"></i></button></div><div class="addr-box"><i class="fa-solid fa-location-dot addr-icon"></i><div class="addr-text"><p>${limpiarDireccionMapa(dirGPS)}</p>${dirCorregida?`<p class="verde"><i class="fa-solid fa-circle-check"></i> ${limpiarDireccionMapa(dirCorregida)}</p>`:''}</div><button class="btn-icon-mapa" onclick="abrirRutaRecoger('${p.firebaseId}')" title="Ruta para recoger"><i class="fa-solid fa-map-location-dot"></i></button></div></div><div class="col-rep"><div class="section-title"><h3>Productos</h3><div class="count-pill"><i class="fa-solid fa-utensils"></i> ${productos.length} prod</div></div><div class="prod-list">${prodHtml||'<div style="font-size:12px;color:#888">Sin productos</div>'}</div><div class="resumen-box"><div class="fila-resumen"><span>Subtotal</span><span>$${subtotal}</span></div><div class="fila-resumen"><span>Envío</span><span class="${esGratis?'envio-gratis':''}">${esGratis?'GRATIS':'$'+envio}</span></div><div class="fila-resumen total"><span>Total a cobrar</span><b>$${p.total||0}</b></div></div></div><div class="col-rep"><div class="mapa-mini"><iframe src="https://www.openstreetmap.org/export/embed.html?bbox=-100.96,21.13,-100.90,21.18&layer=mapnik&marker=21.155,-100.934" loading="lazy"></iframe></div><button class="btn-iniciar" onclick="iniciarRecorrido('${p.firebaseId}')"><i class="fa-solid fa-play"></i> Iniciar recorrido</button></div></div><div class="actions"><button class="btn btn-green" onclick="toggleExpand('${p.firebaseId}')"><i class="fa-solid fa-hand"></i> Lo tengo</button><button class="btn btn-yellow" onclick="cambiarEstado('${p.firebaseId}','en_camino')"><i class="fa-solid fa-motorcycle"></i> En camino</button><button class="btn btn-vino" onclick="cambiarEstado('${p.firebaseId}','entregado')"><i class="fa-solid fa-check"></i> Entregado</button><button class="btn btn-outline" onclick="cambiarEstado('${p.firebaseId}','cancelado')"><i class="fa-solid fa-ban"></i> Cancelar</button></div></div>`;
+    return `<div class="card ${esNuevo?'nuevo':''}"><div class="card-head"><div class="pedido-badge">Pedido #${idShort}</div><div class="meta-head"><span><i class="fa-regular fa-clock"></i> ${hace}</span></div></div><div class="card-body"><div class="col-rep"><div class="client-box"><div class="client-icon"><i class="fa-solid fa-user"></i></div><div class="client-info"><small>Cliente</small><b>${nombre}</b><span><i class="fa-solid fa-phone"></i> ${tel}</span></div><button class="btn-call" onclick="window.open('tel:${tel}')"><i class="fa-solid fa-phone"></i></button></div><div class="addr-box"><i class="fa-solid fa-location-dot addr-icon"></i><div class="addr-text"><p>${limpiarDireccionMapa(dirGPS)}</p>${dirCorregida?`<p class="verde"><i class="fa-solid fa-circle-check"></i> ${limpiarDireccionMapa(dirCorregida)}</p>`:''}</div><button class="btn-icon-mapa" onclick="abrirRutaRecoger('${p.firebaseId}')" title="Ruta para recoger"><i class="fa-solid fa-map-location-dot"></i></button></div></div><div class="col-rep"><div class="section-title"><h3>Productos</h3><div class="count-pill"><i class="fa-solid fa-utensils"></i> ${productos.length} prod</div></div><div class="prod-list">${prodHtml||'<div style="font-size:12px;color:#888">Sin productos</div>'}</div><div class="resumen-box"><div class="fila-resumen"><span>Subtotal</span><span>$${subtotal}</span></div><div class="fila-resumen"><span>Envío</span><span class="${esGratis?'envio-gratis':''}">${esGratis?'GRATIS':'$'+envio}</span></div><div class="fila-resumen total"><span>Total a cobrar</span><b>$${p.total||0}</b></div></div></div><div class="col-rep"><div class="mapa-mini"><iframe src="https://www.google.com/maps?q=${encodeURIComponent(dirEntrega)}&z=15&output=embed" loading="lazy"></iframe></div><button class="btn-iniciar" onclick="iniciarRecorrido('${p.firebaseId}')"><i class="fa-solid fa-play"></i> Iniciar recorrido</button></div></div><div class="actions"><button class="btn btn-green" onclick="toggleExpand('${p.firebaseId}')"><i class="fa-solid fa-hand"></i> Lo tengo</button><button class="btn btn-yellow" onclick="cambiarEstado('${p.firebaseId}','en_camino')"><i class="fa-solid fa-motorcycle"></i> En camino</button><button class="btn btn-vino" onclick="cambiarEstado('${p.firebaseId}','entregado')"><i class="fa-solid fa-check"></i> Entregado</button><button class="btn btn-outline" onclick="cambiarEstado('${p.firebaseId}','cancelado')"><i class="fa-solid fa-ban"></i> Cancelar</button></div></div>`;
   }).join('');
 }
 window.cambiarEstado=function(id, estado){

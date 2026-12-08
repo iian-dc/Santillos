@@ -56,9 +56,16 @@ body{background:#f6f7f9;display:flex;min-height:100vh}
 .btn-acept{background:#22c55e;color:#fff}
 .btn-prep{background:#f59e0b;color:#fff}
 .btn-listo{background:#3b82f6;color:#fff}
-.btn-entre{background:#15803d;color:#fff}
-.btn-cancel{background:#ef4444;color:#fff}
+.btn-historial{background:#9ca3af;color:#fff}
+.btn-historial.verde{background:#22c55e;color:#fff;box-shadow:0 0 12px rgba(34,197,94,0.5)}
 .btn-act.active{outline:2px solid #111;outline-offset:2px}
+.proceso-rep{display:flex;flex-direction:column;gap:8px;margin-top:4px}
+.paso-rep{display:flex;gap:8px;align-items:center;font-size:11px;color:#9ca3af;font-weight:600}
+.paso-rep .punto{width:12px;height:12px;border-radius:50%;background:#e5e7eb;flex-shrink:0}
+.paso-rep.activo{color:#111}
+.paso-rep.activo .punto{background:#22c55e;box-shadow:0 0 8px rgba(34,197,94,0.6)}
+.paso-rep.cancelado{color:#ef4444}
+.paso-rep.cancelado .punto{background:#ef4444}
 .overlay-modal{position:fixed;inset:0;background:rgba(0,0,0,0.55);backdrop-filter:blur(6px);z-index:9999;display:none;align-items:center;justify-content:center;padding:16px}
 .overlay-modal.show{display:flex}
 .modal-card{background:#fff;border-radius:20px;width:100%;max-width:360px;overflow:hidden}
@@ -97,7 +104,6 @@ body{background:#f6f7f9;display:flex;min-height:100vh}
   </div>
   <div class="sidebar-footer"><button class="btn-logout" onclick="cerrarSesion()"><i class="fa-solid fa-right-from-bracket"></i> Cerrar Sesión</button></div>
 </div>
-
 <div class="main">
   <div class="topbar">
     <div style="display:flex;align-items:center;gap:10px"><button class="btn-menu" onclick="document.getElementById('sidebar').classList.toggle('open')"><i class="fa-solid fa-bars"></i></button><div class="topbar-title">Pedidos Activos <span style="font-size:10px;color:#00c851;font-weight:700;margin-left:6px"><i class="fa-solid fa-volume-high"></i> SONIDO ACTIVO</span></div></div>
@@ -107,148 +113,101 @@ body{background:#f6f7f9;display:flex;min-height:100vh}
     <div class="section active" id="sec-pedidos_activos"><div id="listaPedidosActivos"></div></div>
   </div>
 </div>
-
 <div class="overlay-modal" id="modalCliente" onclick="if(event.target===this)cerrarModales()"><div class="modal-card"><div class="modal-header"><h3><i class="fa-solid fa-user"></i> Datos del Cliente</h3><button class="btn-close" onclick="cerrarModales()"><i class="fa-solid fa-xmark"></i></button></div><div class="modal-body" id="bodyCliente"></div></div></div>
 <div class="overlay-modal" id="modalIP" onclick="if(event.target===this)cerrarModales()"><div class="modal-card"><div class="modal-header"><h3><i class="fa-solid fa-globe"></i> Información IP</h3><button class="btn-close" onclick="cerrarModales()"><i class="fa-solid fa-xmark"></i></button></div><div class="modal-body" id="bodyIP"></div></div></div>
 <div class="overlay-modal" id="modalProd" onclick="if(event.target===this)cerrarModales()"><div class="modal-card"><div class="modal-header"><h3><i class="fa-solid fa-bag-shopping"></i> Productos</h3><button class="btn-close" onclick="cerrarModales()"><i class="fa-solid fa-xmark"></i></button></div><div class="modal-body" id="bodyProd"></div></div></div>
-
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
 import { getDatabase, ref, onValue, update, remove, set, query, limitToLast } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
-
-const firebaseConfig = {
-  apiKey: "AIzaSyC0Y1TKsFWX-byB6ws_m2ldJ0P7Gs8k4N4",
-  authDomain: "santillos-pedidos.firebaseapp.com",
-  databaseURL: "https://santillos-pedidos-default-rtdb.firebaseio.com",
-  projectId: "santillos-pedidos",
-  storageBucket: "santillos-pedidos.firebasestorage.app",
-  messagingSenderId: "341477805263",
-  appId: "1:341477805263:web:b86bc36da92854650afbba"
-};
-const firebaseConfigRepartidor = {
-  apiKey: "AIzaSyDQ0SPfwvP_T06wcEXla2UW_SP8CcGYbjI",
-  authDomain: "santillos-repartidor.firebaseapp.com",
-  databaseURL: "https://santillos-repartidor-default-rtdb.firebaseio.com",
-  projectId: "santillos-repartidor",
-  storageBucket: "santillos-repartidor.firebasestorage.app",
-  messagingSenderId: "1067077534751",
-  appId: "1:1067077534751:web:a2c976cf80d8eeb8f5012a"
-};
-const firebaseConfigUbicaciones = {
-  apiKey: "AIzaSyD1eh7jbI-T43XvMErYsxi9C_fw4PI61oA",
-  authDomain: "santillos-1ac6d.firebaseapp.com",
-  databaseURL: "https://santillos-1ac6d-default-rtdb.firebaseio.com",
-  projectId: "santillos-1ac6d"
-};
-
+const firebaseConfig = {apiKey: "AIzaSyC0Y1TKsFWX-byB6ws_m2ldJ0P7Gs8k4N4",authDomain: "santillos-pedidos.firebaseapp.com",databaseURL: "https://santillos-pedidos-default-rtdb.firebaseio.com",projectId: "santillos-pedidos",storageBucket: "santillos-pedidos.firebasestorage.app",messagingSenderId: "341477805263",appId: "1:341477805263:web:b86bc36da92854650afbba"};
+const firebaseConfigRepartidor = {apiKey: "AIzaSyDQ0SPfwvP_T06wcEXla2UW_SP8CcGYbjI",authDomain: "santillos-repartidor.firebaseapp.com",databaseURL: "https://santillos-repartidor-default-rtdb.firebaseio.com",projectId: "santillos-repartidor",storageBucket: "santillos-repartidor.firebasestorage.app",messagingSenderId: "1067077534751",appId: "1:1067077534751:web:a2c976cf80d8eeb8f5012a"};
+const firebaseConfigUbicaciones = {apiKey: "AIzaSyD1eh7jbI-T43XvMErYsxi9C_fw4PI61oA",authDomain: "santillos-1ac6d.firebaseapp.com",databaseURL: "https://santillos-1ac6d-default-rtdb.firebaseio.com",projectId: "santillos-1ac6d"};
 const appPedidos = initializeApp(firebaseConfig, "pedidos");
 const appRepartidor = initializeApp(firebaseConfigRepartidor, "repartidor");
 const appUbi = initializeApp(firebaseConfigUbicaciones, "ubicaciones");
 const db = getDatabase(appPedidos);
 const dbRepartidor = getDatabase(appRepartidor);
 const dbUbi = getDatabase(appUbi);
-
 if(!localStorage.getItem('santillos_admin_login')){window.location.href='./';}
 document.getElementById('userNameTop').innerText=localStorage.getItem('santillos_admin_usuario')||'admin';
-
 window.goTo=function(id,el){
   let pagina = (id||'').toString().trim().replace(/\/+$/g,'').replace('.html/','.html').replace('.html','');
-  if(pagina==='pedidos_activos'){
-    document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
-    document.getElementById('sec-'+pagina).classList.add('active');
-    document.querySelectorAll('.menu-item').forEach(m=>m.classList.remove('active'));
-    if(el)el.classList.add('active');
-    document.getElementById('sidebar').classList.remove('open');
-    return;
-  }
+  if(pagina==='pedidos_activos'){document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));document.getElementById('sec-'+pagina).classList.add('active');document.querySelectorAll('.menu-item').forEach(m=>m.classList.remove('active'));if(el)el.classList.add('active');document.getElementById('sidebar').classList.remove('open');return;}
   window.location.href='./'+pagina+'.html';
 }
 window.cerrarSesion=function(){localStorage.clear();window.location.href='./';}
-
 let pedidosCache=[];let pedidosTodosCache=[];let ipsBloqueadasCache={};
 let idsVistos=new Set(); let primerCarga=true; let nuevosIds=new Set();
-let ubicacionesCache={}; let direccionesCache={};
+let ubicacionesCache={}; let direccionesCache={}; let repartidorCache={};
 function obtenerInicioPedido(p){if(p.timestamp)return new Date(p.timestamp);if(p.creadoEn)return new Date(p.creadoEn);if(p.fechaISO)return new Date(p.fechaISO);if(p.fecha)return new Date(p.fecha);return new Date();}
 function calcularMinutos(p){const ini=obtenerInicioPedido(p);return Math.max(0,Math.floor((new Date()-ini)/60000));}
 function estadoIP(ip){if(!ip)return 'sin_ip';const k=ip.replace(/\./g,'_');return ipsBloqueadasCache[k]?'bloqueada':'activa';}
-
 onValue(ref(dbUbi,'ubicaciones'),snap=>{
-  let val=snap.val()||{};
-  ubicacionesCache={};
-  Object.values(val).forEach(u=>{
-    if(u && u.ip) ubicacionesCache[u.ip]=u;
-    if(u && u.lat && u.lng){ ubicacionesCache['_ultima']=u; }
-  });
+  let val=snap.val()||{}; ubicacionesCache={};
+  Object.values(val).forEach(u=>{ if(u && u.ip) ubicacionesCache[u.ip]=u; if(u && u.lat && u.lng){ ubicacionesCache['_ultima']=u; } });
   renderPedidos();
 });
-
+// REPARTIDOR EN TIEMPO REAL - santillos-repartidor / pedidos_en_camino
+onValue(ref(dbRepartidor,'pedidos_en_camino'),snap=>{
+  repartidorCache=snap.val()||{};
+  renderPedidos();
+});
 async function obtenerDireccionPedido(p){
   let dir = (p.cliente?.direccion||p.direccion||'').trim();
   if(dir && dir!=='Sin dirección') return dir;
-  let lat = p.cliente?.lat||p.lat||null;
-  let lng = p.cliente?.lng||p.lng||null;
-  let ip = p.ip||p.ipCliente||'';
+  let lat = p.cliente?.lat||p.lat||null; let lng = p.cliente?.lng||p.lng||null; let ip = p.ip||p.ipCliente||'';
   if((!lat||!lng) && ip && ubicacionesCache[ip]){ lat = ubicacionesCache[ip].lat; lng = ubicacionesCache[ip].lng; }
   if((!lat||!lng) && ubicacionesCache['_ultima']){ lat = ubicacionesCache['_ultima'].lat; lng = ubicacionesCache['_ultima'].lng; }
   if(!lat||!lng) return 'Sin dirección';
-  let key = lat+','+lng;
-  if(direccionesCache[key]) return direccionesCache[key];
-  try{
-    let r = await fetch('https://nominatim.openstreetmap.org/reverse?format=json&lat='+lat+'&lon='+lng+'&zoom=18&addressdetails=1');
-    let j = await r.json();
-    let d = '';
-    if(j.address){
-      let a=j.address;
-      if(a.road) d+=a.road+(a.house_number?' #'+a.house_number:'');
-      if(a.neighbourhood) d+=', '+a.neighbourhood;
-      else if(a.suburb) d+=', '+a.suburb;
-      if(a.city||a.town) d+=', '+(a.city||a.town);
-    }
-    if(!d) d=j.display_name||'Ubicación en mapa';
-    direccionesCache[key]=d;
-    renderPedidos();
-    return d;
-  }catch(e){ return 'Ubicación en mapa ('+lat+','+lng+')'; }
+  let key = lat+','+lng; if(direccionesCache[key]) return direccionesCache[key];
+  try{ let r = await fetch('https://nominatim.openstreetmap.org/reverse?format=json&lat='+lat+'&lon='+lng+'&zoom=18&addressdetails=1'); let j = await r.json(); let d = ''; if(j.address){ let a=j.address; if(a.road) d+=a.road+(a.house_number?' #'+a.house_number:''); if(a.neighbourhood) d+=', '+a.neighbourhood; else if(a.suburb) d+=', '+a.suburb; if(a.city||a.town) d+=', '+(a.city||a.town); } if(!d) d=j.display_name||'Ubicación en mapa'; direccionesCache[key]=d; renderPedidos(); return d; }catch(e){ return 'Ubicación en mapa ('+lat+','+lng+')'; }
 }
-
 function obtenerCiudadPedido(p){
-  let lat = p.cliente?.lat||p.lat||null;
-  let lng = p.cliente?.lng||p.lng||null;
-  let ip = p.ip||p.ipCliente||'';
+  let lat = p.cliente?.lat||p.lat||null; let lng = p.cliente?.lng||p.lng||null; let ip = p.ip||p.ipCliente||'';
   if((!lat||!lng) && ip && ubicacionesCache[ip]){ lat=ubicacionesCache[ip].lat; lng=ubicacionesCache[ip].lng; }
   if((!lat||!lng) && ubicacionesCache['_ultima']){ lat=ubicacionesCache['_ultima'].lat; lng=ubicacionesCache['_ultima'].lng; }
   if(lat && lng){ if(lat>21.05 && lat<21.25 && lng>-101.05 && lng<-100.80) return 'Dolores Hidalgo'; }
-  let ciudad = p.ciudad||p.ciudadIP||'Dolores Hidalgo';
-  if(ciudad==='San Miguel de Allende' && lat) return 'Dolores Hidalgo';
-  return ciudad;
+  let ciudad = p.ciudad||p.ciudadIP||'Dolores Hidalgo'; if(ciudad==='San Miguel de Allende' && lat) return 'Dolores Hidalgo'; return ciudad;
 }
-
 function obtenerDireccionMostrar(p){
   let dir = (p.cliente?.direccion||p.direccion||'').trim();
-  if(dir && dir!=='Sin dirección'){
-    let refTxt = p.cliente?.referencia||p.referencia||'';
-    return refTxt ? dir+' "'+refTxt+'"' : dir;
-  }
-  let refTxt = p.cliente?.referencia||p.referencia||'';
-  let key = (p.cliente?.lat||p.lat||'')+','+(p.cliente?.lng||p.lng||'');
+  if(dir && dir!=='Sin dirección'){ let refTxt = p.cliente?.referencia||p.referencia||''; return refTxt ? dir+' "'+refTxt+'"' : dir; }
+  let refTxt = p.cliente?.referencia||p.referencia||''; let key = (p.cliente?.lat||p.lat||'')+','+(p.cliente?.lng||p.lng||'');
   if(direccionesCache[key]){ return refTxt ? direccionesCache[key]+' "'+refTxt+'"' : direccionesCache[key]; }
-  obtenerDireccionPedido(p);
-  return refTxt ? 'Buscando dirección... "'+refTxt+'"' : 'Buscando dirección...';
+  obtenerDireccionPedido(p); return refTxt ? 'Buscando dirección... "'+refTxt+'"' : 'Buscando dirección...';
 }
-
+function estadoRepartidor(p){
+  // Estado del repartidor en tiempo real
+  let r = repartidorCache[p.id];
+  if(r && r.estado) return r.estado.toLowerCase();
+  // Si el pedido ya está en entregado en pedidos, también lo marca
+  if((p.estado||'').toLowerCase()==='entregado') return 'entregado';
+  if((p.estado||'').toLowerCase()==='cancelado') return 'cancelado';
+  return '';
+}
+function htmlProcesoRepartidor(p){
+  let est = estadoRepartidor(p);
+  let recogido = (est==='recogido'||est==='en_camino'||est==='en camino'||est==='camino'||est==='entregado');
+  let camino = (est==='en_camino'||est==='en camino'||est==='camino'||est==='entregado');
+  let entregado = (est==='entregado');
+  let cancelado = (est==='cancelado');
+  return `<div class="proceso-rep">
+    <div class="paso-rep ${recogido?'activo':''}"><span class="punto"></span> Recogido</div>
+    <div class="paso-rep ${camino?'activo':''}"><span class="punto"></span> En camino</div>
+    <div class="paso-rep ${entregado?'activo':''}"><span class="punto"></span> Entregado</div>
+    <div class="paso-rep ${cancelado?'cancelado':''}"><span class="punto"></span> Cancelado</div>
+  </div>`;
+}
 window.cerrarModales=function(){document.querySelectorAll('.overlay-modal').forEach(m=>m.classList.remove('show'));}
 window.abrirCliente=function(id){
   const p=pedidosCache.find(x=>x.id===id)||pedidosTodosCache.find(x=>x.id===id);if(!p)return;
-  const nombre=p.cliente?.nombre||p.nombre||'Sin nombre';
-  const dir=obtenerDireccionMostrar(p);
-  const tel=p.cliente?.telefono||p.telefono||'';
+  const nombre=p.cliente?.nombre||p.nombre||'Sin nombre'; const dir=obtenerDireccionMostrar(p); const tel=p.cliente?.telefono||p.telefono||'';
   document.getElementById('bodyCliente').innerHTML=`<div class="modal-line"><i class="fa-solid fa-user"></i><div><b>Nombre</b><br><span>${nombre}</span></div></div><div class="modal-line"><i class="fa-solid fa-location-dot"></i><div><b>Dirección</b><br><span>${dir}</span></div></div><div class="modal-line"><i class="fa-solid fa-phone"></i><div><b>Tel</b><br><span>${tel}</span></div></div><button class="btn-call" onclick="window.open('tel:${tel}')"><i class="fa-solid fa-phone"></i> Llamar</button>`;
   document.getElementById('modalCliente').classList.add('show');
 }
 window.abrirIP=function(id){
   const p=pedidosCache.find(x=>x.id===id)||pedidosTodosCache.find(x=>x.id===id);if(!p)return;
-  const ip=p.ip||p.ipCliente||'Sin IP';const ciudad=obtenerCiudadPedido(p);const est=estadoIP(ip);
-  const esBloq=est==='bloqueada';
+  const ip=p.ip||p.ipCliente||'Sin IP';const ciudad=obtenerCiudadPedido(p);const est=estadoIP(ip); const esBloq=est==='bloqueada';
   document.getElementById('bodyIP').innerHTML=`<div class="modal-line"><i class="fa-solid fa-globe"></i><div><b>IP</b><br><span>${ip}</span></div></div><div class="modal-line"><i class="fa-solid fa-location-dot"></i><div><b>Ciudad (GPS)</b><br><span>${ciudad}</span></div></div><div class="modal-line"><i class="fa-solid ${esBloq?'fa-ban':'fa-circle-check'}" style="color:${esBloq?'#ef4444':'#16a34a'}"></i><div><b>${esBloq?'BLOQUEADA':'ACTIVA'}</b></div></div>${esBloq?`<button class="btn-block desbloquear" onclick="desbloquearIP('${ip}');cerrarModales()"><i class='fa-solid fa-lock-open'></i> Desbloquear</button>`:`<button class="btn-block bloquear" onclick="bloquearIP('${ip}','${p.id}');cerrarModales()"><i class='fa-solid fa-ban'></i> Bloquear IP</button>`}`;
   document.getElementById('modalIP').classList.add('show');
 }
@@ -261,7 +220,6 @@ window.abrirProductos=function(id){
   document.getElementById('bodyProd').innerHTML=`${lista}<div style="border-top:1px solid #f0f0f0;margin-top:10px;padding-top:10px"><div class="modal-line" style="justify-content:space-between"><span>Subtotal</span><b>$${p.subtotal||p.total||0}</b></div><div class="modal-line" style="justify-content:space-between"><span>Total</span><b>$${p.total||0}</b></div></div>`;
   document.getElementById('modalProd').classList.add('show');
 }
-
 function renderPedidos(){
   const cont=document.getElementById('listaPedidosActivos');
   if(pedidosCache.length===0){cont.innerHTML='<div class="card" style="text-align:center;color:#999;padding:24px;font-size:12px"><i class="fa-solid fa-inbox"></i><br>No hay pedidos activos</div>';return;}
@@ -272,10 +230,11 @@ function renderPedidos(){
     const nombre=p.cliente?.nombre||p.nombre||'Sin nombre';
     const telefono=p.cliente?.telefono||p.telefono||'';
     const direccion=obtenerDireccionMostrar(p);
-    const ipActual=p.ip||p.ipCliente||'';const ciudad=obtenerCiudadPedido(p);
     let productosCorto='Sin productos';let cantTxt='';if(Array.isArray(p.productos)&&p.productos.length>0){const pr=p.productos[0];productosCorto=pr.nombre||'';cantTxt=(pr.cantidad||pr.cant||1)+'x '; if(p.productos.length>1) productosCorto+=' +'+(p.productos.length-1)+' más';}else if(typeof p.productos==='object'&&p.productos!==null){const vals=Object.values(p.productos);if(vals.length>0){productosCorto=vals[0].nombre||'';cantTxt=(vals[0].cantidad||vals[0].cant||1)+'x ';}} else if(p.detalle){productosCorto=p.detalle.slice(0,30);}
     const fechaMostrar=p.fecha||new Date(obtenerInicioPedido(p)).toLocaleDateString();const horaMostrar=p.hora||new Date(obtenerInicioPedido(p)).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',hour12:true});
     const esNuevo=nuevosIds.has(p.id);
+    const estRep=estadoRepartidor(p);
+    const esEntregadoRep=(estRep==='entregado');
     return `
     <div class="pedido-card ${esNuevo?'nuevo':''}">
       <div class="pedido-top">
@@ -285,32 +244,39 @@ function renderPedidos(){
       </div>
       <div class="pedido-middle">
         <div class="col"><button class="arrow-btn" onclick="abrirCliente('${p.id}')"><i class="fa-solid fa-chevron-right"></i></button><div class="col-name"><i class="fa-solid fa-user"></i> ${nombre}</div><div class="col-sub"><i class="fa-solid fa-phone"></i> ${telefono}</div><div class="col-sub"><i class="fa-solid fa-location-dot"></i> ${direccion}</div></div>
-        <div class="col"><button class="arrow-btn" onclick="abrirIP('${p.id}')"><i class="fa-solid fa-chevron-right"></i></button><div class="col-name"><i class="fa-solid fa-globe"></i> ${ipActual||'IP pendiente'}</div><div class="col-sub">${ciudad}</div></div>
-        <div class="col"><button class="arrow-btn" onclick="abrirProductos('${p.id}')"><i class="fa-solid fa-chevron-right"></i></button><div class="col-productos-title"><i class="fa-solid fa-bag-shopping"></i> Productos</div><div class="col-prod-item">${cantTxt}${productosCorto}</div><div class="col-total-row"><div class="col-total">$${Number(p.total||0).toLocaleString()}</div><div class="badge-estado">${(p.estado||'pendiente').toUpperCase()}</div></div></div>
+        <div class="col"><button class="arrow-btn" onclick="abrirProductos('${p.id}')"><i class="fa-solid fa-chevron-right"></i></button><div class="col-name"><i class="fa-solid fa-bag-shopping"></i> Productos</div><div class="col-prod-item">${cantTxt}${productosCorto}</div><div class="col-total-row"><div class="col-total">$${Number(p.total||0).toLocaleString()}</div><div class="badge-estado">${(p.estado||'pendiente').toUpperCase()}</div></div></div>
+        <div class="col"><div class="col-name"><i class="fa-solid fa-motorcycle"></i> Repartidor</div>${htmlProcesoRepartidor(p)}</div>
       </div>
       <div class="pedido-actions">
         <button class="btn-act btn-acept ${p.estado==='aceptado'?'active':''}" onclick="cambiarEstado('${p.id}','aceptado')"><i class="fa-solid fa-check"></i> Aceptado</button>
         <button class="btn-act btn-prep ${p.estado==='preparando'?'active':''}" onclick="cambiarEstado('${p.id}','preparando')"><i class="fa-solid fa-stopwatch"></i> Preparando</button>
         <button class="btn-act btn-listo ${p.estado==='listo'?'active':''}" onclick="cambiarEstado('${p.id}','listo')"><i class="fa-solid fa-circle-check"></i> Está listo</button>
-        <button class="btn-act btn-entre ${p.estado==='entregado'?'active':''}" onclick="cambiarEstado('${p.id}','entregado')"><i class="fa-solid fa-box-open"></i> Entregado</button>
-        <button class="btn-act btn-cancel ${p.estado==='cancelado'?'active':''}" onclick="cambiarEstado('${p.id}','cancelado')"><i class="fa-solid fa-xmark"></i> Cancelar</button>
+        <button class="btn-act btn-historial ${esEntregadoRep?'verde':''}" onclick="goTo('historial', this)"><i class="fa-solid fa-clock-rotate-left"></i> Historial</button>
       </div>
     </div>`;
   }).join('');
 }
-
 async function enviarARepartidor(pedido){
   try{
+    const dirMostrar = obtenerDireccionMostrar(pedido);
     const payload = {
       id: pedido.id,
       numero: pedido.numero || `ST-${String(pedido.correlativo||0).padStart(4,'0')}`,
       correlativo: pedido.correlativo||0,
       cliente: pedido.cliente || {nombre: pedido.nombre, telefono: pedido.telefono, direccion: pedido.direccion, referencia: pedido.referencia, lat: pedido.cliente?.lat, lng: pedido.cliente?.lng},
+      nombre: pedido.cliente?.nombre||pedido.nombre||'',
+      telefono: pedido.cliente?.telefono||pedido.telefono||'',
+      direccion: dirMostrar,
+      referencia: pedido.cliente?.referencia||pedido.referencia||'',
+      lat: pedido.cliente?.lat||pedido.lat||null,
+      lng: pedido.cliente?.lng||pedido.lng||null,
       productos: pedido.productos,
       total: pedido.total,
       subtotal: pedido.subtotal||pedido.total,
+      envio: pedido.envio||pedido.costoEnvio||0,
       estado: 'listo',
       estadoCliente: 'preparando',
+      estadoRepartidor: 'listo',
       listoEn: Date.now(),
       timestamp: pedido.timestamp||Date.now(),
       fecha: pedido.fecha,
@@ -322,85 +288,37 @@ async function enviarARepartidor(pedido){
     await set(ref(dbRepartidor, 'pedidos_en_camino/'+pedido.id), payload);
   }catch(e){ console.error(e); }
 }
-
 window.cambiarEstado=async function(id,nuevoEstado){
   const pedido = pedidosCache.find(p=>p.id===id) || pedidosTodosCache.find(p=>p.id===id);
   if(!pedido) return;
   try{
-    // UNIFICADO TIEMPO REAL - Admin -> Cliente / Repartidor
-    // Aceptado -> Cliente ve Aceptado
-    // Preparando -> Cliente ve Preparando
-    // Listo -> Cliente SIGUE en Preparando, solo Repartidor lo ve
-    // Entregado -> Cliente ve Entregado
     let estadoCliente = nuevoEstado;
     if(nuevoEstado==='listo'||nuevoEstado==='esta_listo'){ estadoCliente='preparando'; }
-    if(nuevoEstado==='entregado'){ estadoCliente='entregado'; }
-    if(nuevoEstado==='cancelado'){ estadoCliente='cancelado'; }
-
     await update(ref(db,'pedidos/'+id),{estado:nuevoEstado, estadoCliente:estadoCliente, actualizadoEn: Date.now(), listoEn: nuevoEstado==='listo'?Date.now():pedido.listoEn||null});
-    if(nuevoEstado==='listo'){
-      await enviarARepartidor({...pedido, estado: nuevoEstado, estadoCliente: estadoCliente});
-    }
-    if(nuevoEstado==='entregado' || nuevoEstado==='cancelado'){
-      await set(ref(dbRepartidor,'pedidos_en_camino/'+id), null).catch(()=>{});
-      // Si el repartidor lo marcó entregado, también actualiza el estado del cliente
-      if(nuevoEstado==='entregado'){
-        await update(ref(db,'pedidos/'+id),{estadoCliente:'entregado'}).catch(()=>{});
-      }
-    }
-    pedido.estado=nuevoEstado;
-    pedido.estadoCliente=estadoCliente;
-    renderPedidos();
+    if(nuevoEstado==='listo'){ await enviarARepartidor({...pedido, estado: nuevoEstado, estadoCliente: estadoCliente}); }
+    pedido.estado=nuevoEstado; pedido.estadoCliente=estadoCliente; renderPedidos();
   }catch(e){ alert('Error: '+e.message); }
 }
-
 window.bloquearIP=async function(ip,pedidoId){if(!ip)return alert('Sin IP');if(!confirm('Bloquear '+ip+'?'))return;const key=ip.replace(/\./g,'_');await update(ref(db,'ips_bloqueadas/'+key),{ip:ip,fecha:new Date().toLocaleString(),timestamp:Date.now(),pedidoId:pedidoId});}
 window.desbloquearIP=async function(ip){if(!confirm('Desbloquear '+ip+'?'))return;const key=ip.replace(/\./g,'_');await remove(ref(db,'ips_bloqueadas/'+key));}
-
 let audioCtx=null;
 function initAudio(){ if(!audioCtx) audioCtx=new (window.AudioContext||window.webkitAudioContext)(); if(audioCtx.state==='suspended') audioCtx.resume(); }
 function sonarRappi(){
   try{
-    initAudio();
-    const now=audioCtx.currentTime;
-    [0,0.35].forEach((delay,i)=>{
-      const o=audioCtx.createOscillator(); const g=audioCtx.createGain();
-      o.type='sine';
-      o.frequency.setValueAtTime(i===0?950:1200, now+delay);
-      o.frequency.exponentialRampToValueAtTime(i===0?700:900, now+delay+0.3);
-      g.gain.setValueAtTime(0, now+delay);
-      g.gain.linearRampToValueAtTime(0.9, now+delay+0.02);
-      g.gain.exponentialRampToValueAtTime(0.01, now+delay+0.5);
-      o.connect(g); g.connect(audioCtx.destination);
-      o.start(now+delay); o.stop(now+delay+0.6);
-    });
+    initAudio(); const now=audioCtx.currentTime;
+    [0,0.35].forEach((delay,i)=>{ const o=audioCtx.createOscillator(); const g=audioCtx.createGain(); o.type='sine'; o.frequency.setValueAtTime(i===0?950:1200, now+delay); o.frequency.exponentialRampToValueAtTime(i===0?700:900, now+delay+0.3); g.gain.setValueAtTime(0, now+delay); g.gain.linearRampToValueAtTime(0.9, now+delay+0.02); g.gain.exponentialRampToValueAtTime(0.01, now+delay+0.5); o.connect(g); g.connect(audioCtx.destination); o.start(now+delay); o.stop(now+delay+0.6); });
     if(navigator.vibrate) navigator.vibrate([200,100,200,100,400]);
   }catch(e){}
 }
 document.addEventListener('click', initAudio, {once:false});
-
 onValue(ref(db,'ips_bloqueadas'),snap=>{ipsBloqueadasCache=snap.val()||{};renderPedidos();});
-
 onValue(query(ref(db,'pedidos'), limitToLast(100)), (snap)=>{
-  const data=snap.val()||{};
-  let todas=Object.entries(data).map(([k,v])=>({id:k,...v}));
-  todas.sort((a,b)=> (a.correlativo||0)-(b.correlativo||0));
-  pedidosTodosCache=todas;
+  const data=snap.val()||{}; let todas=Object.entries(data).map(([k,v])=>({id:k,...v})); todas.sort((a,b)=> (a.correlativo||0)-(b.correlativo||0)); pedidosTodosCache=todas;
   let activas=todas.filter(p=>p.estado!=='entregado'&&p.estado!=='cancelado');
   activas.sort((a,b)=>(a.correlativo||0)-(b.correlativo||0));
-  if(!primerCarga){
-    const nuevos=activas.filter(p=>!idsVistos.has(p.id));
-    if(nuevos.length>0){
-      nuevos.forEach(n=>{ nuevosIds.add(n.id); setTimeout(()=>{ nuevosIds.delete(n.id); renderPedidos(); },12000); });
-      sonarRappi();
-    }
-  }
-  idsVistos=new Set(activas.map(p=>p.id));
-  primerCarga=false;
-  pedidosCache=activas;
-  document.getElementById('countVivo').style.display=activas.length>0?'inline-block':'none';
-  document.getElementById('countVivo').innerText=activas.length;
-  renderPedidos();
+  if(!primerCarga){ const nuevos=activas.filter(p=>!idsVistos.has(p.id)); if(nuevos.length>0){ nuevos.forEach(n=>{ nuevosIds.add(n.id); setTimeout(()=>{ nuevosIds.delete(n.id); renderPedidos(); },12000); }); sonarRappi(); } }
+  idsVistos=new Set(activas.map(p=>p.id)); primerCarga=false; pedidosCache=activas;
+  document.getElementById('countVivo').style.display=activas.length>0?'inline-block':'none'; document.getElementById('countVivo').innerText=activas.length; renderPedidos();
 });
 setInterval(renderPedidos, 60000);
 </script>

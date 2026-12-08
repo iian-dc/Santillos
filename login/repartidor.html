@@ -7,7 +7,6 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"/>
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-<script src="https://maps.googleapis.com/maps/api/js?key=AIzaSyC0Y1TKsFWX-byB6ws_m2ldJ0P7Gs8k4N4&libraries=places"></script>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;font-family:'Poppins',sans-serif}
 body{background:#f7f3f6;color:#222;min-height:100vh;display:flex}
@@ -163,7 +162,7 @@ body{background:#f7f3f6;color:#222;min-height:100vh;display:flex}
 
 <div class="modal-mapa" id="modalMapa">
   <div class="mapa-top"><div><b id="tituloMapa">Ruta de entrega</b><br><span id="subMapa">Tu ubicación en tiempo real</span></div><button class="btn-cerrar-mapa" onclick="cerrarMapa()"><i class="fa-solid fa-xmark"></i></button></div>
-  <div id="mapaGoogle" class="mapa-frame" style="height:100%"></div>
+  <iframe id="frameMapaGoogle" class="mapa-frame" src="" allowfullscreen loading="lazy"></iframe>
   <div class="mapa-bottom"><button class="btn-cerrar2" onclick="cerrarMapa()">Cerrar</button><button class="btn-ir-google" id="btnIrGoogle"><i class="fa-solid fa-location-arrow"></i> Ir con Google Maps</button></div>
 </div>
 
@@ -204,7 +203,7 @@ window.goTo=function(id,el){
 }
 let cache=[]; let idsVistos=new Set(); let primer=true; let nuevos=new Set(); let expandidos=new Set();
 let cancelIdActual=null; let motivoSeleccionado=''; let ipCliente='';
-let mapaGoogle=null; let marcadorRepartidor=null; let directionsRenderer=null; let directionsService=null; let watchId=null;
+let watchId=null; let destinoActual=null; let ultimoUpdateRuta=0;
 async function obtenerIP(){try{ let r=await fetch('https://api.ipify.org?format=json'); let d=await r.json(); return d.ip||''; }catch(e){ return 'sin-ip'; }}
 obtenerIP().then(ip=>ipCliente=ip);
 function init(){
@@ -225,65 +224,46 @@ init();
 let ctx=null; function sonar(){ try{ if(!ctx) ctx=new (window.AudioContext||window.webkitAudioContext)(); const t=ctx.currentTime; [0,0.3].forEach((d,i)=>{ const o=ctx.createOscillator(); const g=ctx.createGain(); o.frequency.setValueAtTime(i?1200:900, t+d); o.frequency.exponentialRampToValueAtTime(i?900:700, t+d+0.3); g.gain.setValueAtTime(0,t+d); g.gain.linearRampToValueAtTime(0.9,t+d+0.02); g.gain.exponentialRampToValueAtTime(0.01,t+d+0.5); o.connect(g); g.connect(ctx.destination); o.start(t+d); o.stop(t+d+0.6); }); if(navigator.vibrate) navigator.vibrate([200,100,200]); }catch(e){} }
 function timeAgo(ts){ if(!ts) return 'Ahora'; let diff=Math.floor((Date.now()-ts)/60000); if(diff<1) return 'Ahora'; if(diff<60) return `Hace ${diff} min`; return `Hace ${Math.floor(diff/60)} h`; }
 function limpiarDireccionMapa(dir){ return (dir||'').replace(/, México.*$/,'').trim(); }
-// MAPA DE GOOGLE - Solo calles y colonias, sin negocios
-const ESTILO_GOOGLE_SIN_NEGOCIOS=[
-  {featureType:'poi', stylers:[{visibility:'off'}]},
-  {featureType:'poi.business', stylers:[{visibility:'off'}]},
-  {featureType:'poi.medical', stylers:[{visibility:'off'}]},
-  {featureType:'poi.school', stylers:[{visibility:'off'}]},
-  {featureType:'poi.attraction', stylers:[{visibility:'off'}]},
-  {featureType:'poi.place_of_worship', stylers:[{visibility:'off'}]},
-  {featureType:'transit', stylers:[{visibility:'off'}]},
-  {featureType:'administrative', elementType:'labels', stylers:[{visibility:'on'}]},
-  {featureType:'road', elementType:'labels', stylers:[{visibility:'on'}]},
-  {featureType:'administrative.locality', elementType:'labels', stylers:[{visibility:'on'}]},
-  {featureType:'administrative.neighborhood', elementType:'labels', stylers:[{visibility:'on'}]}
-];
+// MAPA GOOGLE SIN LLAVE - usa embed, por eso ya no da error de "página no cargó bien"
+function urlRutaGoogle(origenLat, origenLng, destLat, destLng){
+  // Ruta real de Google: desde donde se va a entregar hasta la ubicación del repartidor
+  // saddr = donde se entrega, daddr = repartidor
+  return 'https://www.google.com/maps?saddr='+destLat+','+destLng+'&daddr='+origenLat+','+origenLng+'&output=embed';
+}
 function abrirRutaGoogle(titulo, subtitulo, destLat, destLng, destTexto){
   document.getElementById('tituloMapa').innerText=titulo;
   document.getElementById('subMapa').innerText=subtitulo;
   document.getElementById('modalMapa').classList.add('show');
+  destinoActual={lat:destLat, lng:destLng, texto:destTexto};
   document.getElementById('btnIrGoogle').onclick=function(){
-    window.open('https://www.google.com/maps/dir/?api=1&origin=My+Location&destination='+destLat+','+destLng,'_blank');
+    window.open('https://www.google.com/maps/dir/?api=1&origin='+destLat+','+destLng+'&destination=My+Location','_blank');
   };
   if(!navigator.geolocation){ alert('Activa tu GPS'); return; }
+  // 1. TOMA LA UBICACIÓN DEL REPARTIDOR INMEDIATAMENTE
   navigator.geolocation.getCurrentPosition((pos)=>{
-    let oLat=pos.coords.latitude, oLng=pos.coords.longitude;
-    // Mapa de Google, mismo de antes, solo sin negocios
-    mapaGoogle=new google.maps.Map(document.getElementById('mapaGoogle'),{
-      center:{lat:oLat,lng:oLng},
-      zoom:15,
-      styles: ESTILO_GOOGLE_SIN_NEGOCIOS,
-      disableDefaultUI:false,
-      mapTypeControl:false
-    });
-    marcadorRepartidor=new google.maps.Marker({position:{lat:oLat,lng:oLng}, map:mapaGoogle, title:'Tu ubicación', icon:{path:google.maps.SymbolPath.CIRCLE, scale:10, fillColor:'#22c55e', fillOpacity:1, strokeColor:'#fff', strokeWeight:3}});
-    new google.maps.Marker({position:{lat:destLat,lng:destLng}, map:mapaGoogle, title:destTexto});
-    directionsService=new google.maps.DirectionsService();
-    directionsRenderer=new google.maps.DirectionsRenderer({map:mapaGoogle, suppressMarkers:true, polylineOptions:{strokeColor:'#5c0f2a', strokeWeight:5}});
-    // Ruta real de Google: tu ubicación -> destino
-    directionsService.route({origin:{lat:oLat,lng:oLng}, destination:{lat:destLat,lng:destLng}, travelMode:google.maps.TravelMode.DRIVING}, (res,status)=>{
-      if(status==='OK'){ directionsRenderer.setDirections(res); } 
-    });
-    // Ubicación del repartidor en TIEMPO REAL
+    let rLat=pos.coords.latitude, rLng=pos.coords.longitude;
+    // Abre el mapa de Google con la ruta ya armada
+    document.getElementById('frameMapaGoogle').src=urlRutaGoogle(rLat, rLng, destLat, destLng);
+    // 2. UBICACIÓN EN TIEMPO REAL - cada 10 seg actualiza la ruta
     if(watchId) navigator.geolocation.clearWatch(watchId);
     watchId=navigator.geolocation.watchPosition((p2)=>{
       let nLat=p2.coords.latitude, nLng=p2.coords.longitude;
-      if(marcadorRepartidor) marcadorRepartidor.setPosition({lat:nLat,lng:nLng});
-      directionsService.route({origin:{lat:nLat,lng:nLng}, destination:{lat:destLat,lng:destLng}, travelMode:google.maps.TravelMode.DRIVING}, (res2,status2)=>{
-        if(status2==='OK'){ directionsRenderer.setDirections(res2); }
-      });
+      let ahora=Date.now();
+      if(ahora-ultimoUpdateRuta>10000){
+        ultimoUpdateRuta=ahora;
+        document.getElementById('frameMapaGoogle').src=urlRutaGoogle(nLat, nLng, destLat, destLng);
+      }
     },null,{enableHighAccuracy:true, maximumAge:3000});
   },()=>{ alert('Activa tu GPS para ver la ruta'); },{enableHighAccuracy:true});
 }
 window.cerrarMapa=function(){
   document.getElementById('modalMapa').classList.remove('show');
+  document.getElementById('frameMapaGoogle').src='';
   if(watchId){ navigator.geolocation.clearWatch(watchId); watchId=null; }
-  if(directionsRenderer){ directionsRenderer.setMap(null); directionsRenderer=null; }
-  mapaGoogle=null;
+  destinoActual=null;
 }
 window.abrirRutaRecoger=function(id){
-  // Recoger en Santillos - Dolores Hidalgo - Google Maps
+  // Recoger en Santillos - Dolores Hidalgo
   abrirRutaGoogle('Ruta para recoger','Santillos - Dolores Hidalgo',21.1550,-100.9340,'Santillos - Recoger pedido');
 }
 window.iniciarRecorrido=async function(id){
@@ -301,6 +281,7 @@ window.iniciarRecorrido=async function(id){
       if(j && j.length>0){ dLat=parseFloat(j[0].lat); dLng=parseFloat(j[0].lon); } else { dLat=21.1550; dLng=-100.9340; }
     }catch(e){ dLat=21.1550; dLng=-100.9340; }
   }
+  // Toma la ubicación del repartidor INMEDIATAMENTE al dar clic y abre el mapa
   abrirRutaGoogle('Ruta de entrega', destino, dLat, dLng, destino);
 }
 function mostrarConfirm(tipo, onConfirm){

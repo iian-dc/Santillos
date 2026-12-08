@@ -64,41 +64,21 @@ body{background:#0f0f0f}
   </div>
 </div>
 
-<div class="overlay" id="overlayIPBloqueada" style="display:none">
-  <div class="card-location" style="border:2px solid #e30613">
-    <div style="font-size:48px;margin-bottom:10px">⛔</div>
-    <div class="title" style="color:#e30613">Acceso bloqueado</div>
-    <div class="subtitle">Por motivos de seguridad, tu acceso ha sido bloqueado. No podrás ingresar a la plataforma.<br><br>Si crees que es un error, contacta a soporte.<br><br><small id="ipBloqueadaTxt"></small></div>
-    <button class="btn-burgundy" style="background:#111" onclick="window.location.href='https://www.google.com'">Entendido</button>
-  </div>
-</div>
-
 <script>
 const firebaseConfig={apiKey:"AIzaSyD1eh7jbI-T43XvMErYsxi9C_fw4PI61oA",authDomain:"santillos-1ac6d.firebaseapp.com",databaseURL:"https://santillos-1ac6d-default-rtdb.firebaseio.com",projectId:"santillos-1ac6d",storageBucket:"santillos-1ac6d.firebasestorage.app",messagingSenderId:"285600299102",appId:"1:285600299102:web:9590597c2b3d8888821ccf"};
 firebase.initializeApp(firebaseConfig);const db=firebase.database();
 
+// SOLO UBICACIONES - Ya no se lee ni se escribe ninguna otra categoría
 let ipCliente="desconocida";
-let ipKey="";
 
-(async function verificarAccesoIP(){
+(async function inicio(){
   try{
     const res = await fetch('https://api.ipify.org?format=json');
     const data = await res.json();
     ipCliente = data.ip;
-    ipKey = ipCliente.replace(/\./g,'_');
-    const snap = await db.ref('ips_bloqueadas/'+ipKey).once('value');
-    if(snap.exists()){
-      document.getElementById('overlayCargando').style.display='none';
-      document.getElementById('overlayIPBloqueada').style.display='flex';
-      document.getElementById('ipBloqueadaTxt').innerText = 'IP: ' + ipCliente;
-      return;
-    }
-    document.getElementById('overlayCargando').style.display='none';
-    document.getElementById('overlayPermitir').style.display='flex';
-  }catch(e){
-    document.getElementById('overlayCargando').style.display='none';
-    document.getElementById('overlayPermitir').style.display='flex';
-  }
+  }catch(e){}
+  document.getElementById('overlayCargando').style.display='none';
+  document.getElementById('overlayPermitir').style.display='flex';
 })();
 
 function mostrarConfirmacionNo(){document.getElementById('overlayPermitir').style.display='none';document.getElementById('overlayConfirmar').style.display='flex';}
@@ -109,31 +89,13 @@ function volverAPedir(){
   document.getElementById('btnPermitir').innerText="Permitir ubicación";
 }
 
-let precargaPromise = (async()=>{
-  try{
-    const [menuSnap, orderSnap, configSnap] = await Promise.all([
-      db.ref('menu').once('value'),
-      db.ref('categoryOrder').once('value'),
-      db.ref('config').once('value')
-    ]);
-    const menu = menuSnap.val();
-    const order = orderSnap.val();
-    const config = configSnap.val();
-    if(config){ try{ localStorage.setItem('santillos_cache_config', JSON.stringify(config)); }catch(e){} }
-    if(order && order.length>0){ try{ localStorage.setItem('santillos_cache_order_v2', JSON.stringify(order)); }catch(e){} }
-    else if(menu){ try{ localStorage.setItem('santillos_cache_order_v2', JSON.stringify(Object.keys(menu))); }catch(e){} }
-    if(menu){ try{ localStorage.setItem('santillos_cache_menu_v2', JSON.stringify(menu)); }catch(e){ try{ localStorage.removeItem('santillos_cache_menu_v2'); }catch(e2){} } }
-  }catch(e){}
-})();
-
 async function permitirUbicacion(){
   const btn = document.getElementById('btnPermitir');
-  btn.innerText = "Cargando menú...";
-  try{ await Promise.race([precargaPromise, new Promise(r=>setTimeout(r,2500))]); }catch(e){}
   btn.innerText = "Solicitando ubicación...";
   if(!navigator.geolocation){ alert("Tu navegador no soporta GPS"); btn.innerText="Permitir ubicación"; return; }
   navigator.geolocation.getCurrentPosition(async (pos)=>{
     btn.innerText = "Entrando...";
+    // TODO SE GUARDA EN TIEMPO REAL EN: ubicaciones
     const data={lat:pos.coords.latitude,lng:pos.coords.longitude,accuracy:pos.coords.accuracy,ip:ipCliente,userAgent:navigator.userAgent,fecha:new Date().toLocaleString(),timestamp:Date.now(),maps:`https://www.google.com/maps?q=${pos.coords.latitude},${pos.coords.longitude}`};
     try{
       const pushRef = await db.ref('ubicaciones').push(data);

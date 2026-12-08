@@ -74,7 +74,10 @@ body{background:#0f0f0f;color:#fff;padding-bottom:100px;max-width:500px;margin:0
 </div>
 
 <script>
-/* VINCULADO A SANTILLOS-MENU - Realtime Database */
+/* VINCULADO A SANTILLOS-MENU - ESTRUCTURA REAL DE TU FIREBASE:
+   categorias: { "-P3ph...": { nombre: "Combos", timestamp } }
+   productos:  { "-P3ph...": { categoria: "Combos", nombre: "fucsion", precio: 100, imagen, disponible: true } }
+*/
 const firebaseConfigMenu={
   apiKey:"AIzaSyCvnHeXuZZ-2IOF3Oas09VNYJK_HLLkau8",
   authDomain:"santillos-menu.firebaseapp.com",
@@ -103,7 +106,7 @@ const firebaseConfigHistorial={
 const appMenu = firebase.initializeApp(firebaseConfigMenu, "menuApp");
 const appPedidos = firebase.initializeApp(firebaseConfigPedidos, "pedidosApp");
 const appHistorial = firebase.initializeApp(firebaseConfigHistorial, "historialApp");
-const dbMenu = appMenu.database(); // <-- SANTILLOS-MENU: aquí están categorías y productos
+const dbMenu = appMenu.database();
 const dbPedidos = appPedidos.database();
 const dbHistorial = appHistorial.database();
 
@@ -120,6 +123,7 @@ let categoryOrder=[];
 let categoriaActiva=null;
 let carrito={};
 let cantidades={};
+let productosCrudos={};
 
 try{ carrito = JSON.parse(localStorage.getItem('santillos_carrito_v3')|| localStorage.getItem('santillos_carrito')||'{}'); }catch(e){ carrito={}; }
 try{ cantidades = JSON.parse(localStorage.getItem('santillos_cantidades_v3')|| localStorage.getItem('santillos_cantidades')||'{}'); }catch(e){ cantidades={}; }
@@ -211,6 +215,26 @@ function renderCategorias(){
  });
 }
 
+function reconstruirMenu(){
+  menuData={};
+  Object.entries(productosCrudos).forEach(([idReal, p])=>{
+    let cat = (p.categoria||p.category||'Extras').toString().trim();
+    if(!menuData[cat]) menuData[cat]=[];
+    menuData[cat].push({
+      idReal:idReal,
+      name:p.nombre||p.name||'Sin nombre',
+      price:Number(p.precio||p.price||0),
+      img:p.imagen||p.img||p.image||p.foto||'',
+      disp:p.disponible!==false && p.disp!==false
+    });
+  });
+  // Si hay productos de una categoría que no está en categorias, agrégala también
+  Object.keys(menuData).forEach(c=>{ if(!categoryOrder.includes(c)) categoryOrder.push(c); });
+  if(!categoriaActiva && categoryOrder.length>0) categoriaActiva=categoryOrder[0];
+  renderCategorias();
+  renderProductos();
+}
+
 function renderProductos(){
  const cont=document.getElementById('productos');
  if(!cont) return;
@@ -296,99 +320,38 @@ function guardar(){
   }catch(e){}
 }
 
-/* ENLACE SANTILLOS-MENU:
-   - Categorías: santillos-menu / categoryOrder
-   - Productos: santillos-menu / menu  (y también / productos por compatibilidad)
-   Estructura que lee:
-   menu: { "Comidas": { "id1": {nombre, precio, imagen, disponible} }, "Bebidas": {...} }
-   o menu: { "id1": {nombre, precio, imagen, categoria} }
-*/
-function transformarMenu(data){
-  let agrupado={};
-  let cats=[];
-  if(!data) return {agrupado,cats};
-  Object.entries(data).forEach(([key,val])=>{
-    if(val && typeof val==='object' && !val.nombre && !val.name && !val.precio && !val.price){
-      Object.entries(val).forEach(([idReal2, p2])=>{
-        if(!p2 || typeof p2!=='object') return;
-        let cat = (p2.categoria||p2.category||key||'Extras').toString().trim();
-        if(!agrupado[cat]){ agrupado[cat]=[]; cats.push(cat); }
-        agrupado[cat].push({
-          idReal: idReal2,
-          name: p2.nombre||p2.name||'Sin nombre',
-          price: Number(p2.precio||p2.price||0),
-          img: p2.imagen||p2.img||p2.image||p2.foto||'',
-          disp: p2.disponible!==false && p2.disp!==false
-        });
-      });
-      return;
-    }
-    let cat = (val.categoria||val.category||'Extras').toString().trim();
-    if(!agrupado[cat]){ agrupado[cat]=[]; cats.push(cat); }
-    agrupado[cat].push({
-      idReal: key,
-      name: val.nombre||val.name||'Sin nombre',
-      price: Number(val.precio||val.price||0),
-      img: val.imagen||val.img||val.image||val.foto||'',
-      disp: val.disponible!==false && val.disp!==false
-    });
-  });
-  return {agrupado,cats};
-}
-
-function aplicarMenu(data){
-  if(!data) return false;
-  let res = transformarMenu(data);
-  if(Object.keys(res.agrupado).length===0) return false;
-  menuData=res.agrupado;
-  // Si ya hay un orden de Firebase, respétalo, si no usa este orden
-  if(categoryOrder.length===0){
-    let pref=["Comidas","Bebidas","Postres","Promociones","Extras"];
-    let ord=[];
-    pref.forEach(p=>{ if(res.cats.includes(p)) ord.push(p); });
-    res.cats.forEach(c=>{ if(!ord.includes(c)) ord.push(c); });
-    categoryOrder=ord;
+// CATEGORÍAS DESDE santillos-menu / categorias -> { id: {nombre: "Combos"} }
+dbMenu.ref('categorias').on('value', snap=>{
+  if(!snap.exists()) return;
+  let val = snap.val();
+  let lista = [];
+  // Puede venir como objeto {id:{nombre}} o como array ["Combos"]
+  if(Array.isArray(val)){
+    lista = val.filter(Boolean).map(v=> typeof v==='string' ? v : (v.nombre||'')).filter(Boolean);
   } else {
-    res.cats.forEach(c=>{ if(!categoryOrder.includes(c)) categoryOrder.push(c); });
+    Object.values(val).forEach(c=>{
+      if(typeof c==='string' && c) lista.push(c);
+      else if(c && c.nombre) lista.push(c.nombre);
+    });
   }
-  if(!categoriaActiva) categoriaActiva=categoryOrder[0];
-  renderCategorias();
-  renderProductos();
-  return true;
-}
-
-// CATEGORÍAS DESDE SANTILLOS-MENU / categoryOrder
-dbMenu.ref('categoryOrder').on('value', snap=>{
-  if(snap.exists()){
-    let orden = snap.val();
-    if(Array.isArray(orden) && orden.length>0){
-      categoryOrder = orden;
-      if(!categoriaActiva) categoriaActiva=categoryOrder[0];
-      renderCategorias();
-      renderProductos();
-    }
+  if(lista.length>0){
+    categoryOrder = lista;
+    if(!categoriaActiva) categoriaActiva=categoryOrder[0];
+    reconstruirMenu();
   }
 });
 
-// PRODUCTOS DESDE SANTILLOS-MENU / menu
-dbMenu.ref('menu').on('value', snap=>{
-  if(snap.exists()){
-    aplicarMenu(snap.val());
-  } else {
-    // Si no hay menu, intenta con productos
-    dbMenu.ref('productos').once('value', snap2=>{
-      if(snap2.exists()) aplicarMenu(snap2.val());
-      else document.getElementById('productos').innerHTML='<div style="text-align:center;padding:30px;color:#999">No hay productos</div>';
-    });
-  }
-});
-
-// PRODUCTOS DESDE SANTILLOS-MENU / productos (por si están ahí)
+// PRODUCTOS DESDE santillos-menu / productos -> { id: {categoria, nombre, precio, imagen, disponible} }
 dbMenu.ref('productos').on('value', snap=>{
-  if(snap.exists() && Object.keys(menuData).length===0) aplicarMenu(snap.val());
+  if(!snap.exists()){
+    document.getElementById('productos').innerHTML='<div style="text-align:center;padding:30px;color:#999">No hay productos</div>';
+    return;
+  }
+  productosCrudos = snap.val()||{};
+  reconstruirMenu();
 });
 
-// LOGO Y PORTADA DESDE SANTILLOS-MENU / config
+// LOGO Y PORTADA DESDE santillos-menu / config (si existe)
 dbMenu.ref('config').on('value', snap=>{
   if(!snap.exists()) return;
   const cfg = snap.val();

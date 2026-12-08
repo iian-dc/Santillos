@@ -191,7 +191,12 @@ function pintarPedido(data){
     document.getElementById('envio').innerText='$'+env;
     document.getElementById('envio').className='';
   }
-  document.getElementById('direccionTxt').innerText = (data.cliente?.direccion||data.direccion||'') + (data.cliente?.referencia||data.referencia ? ' - '+(data.cliente?.referencia||data.referencia) : '');
+  // DIRECCION + REFERENCIA ENTRE COMILLAS - Si no escribe referencia, queda en blanco
+  let dir = (data.cliente?.direccion||data.direccion||'').trim();
+  let ref = (data.cliente?.referencia||data.referencia||'').trim();
+  let textoDir = dir;
+  if(ref){ textoDir = dir ? dir + ' "' + ref + '"' : '"' + ref + '"'; }
+  document.getElementById('direccionTxt').innerText = textoDir || '--';
   let html='';
   if(data.productos){
     Object.values(data.productos).forEach(p=>{
@@ -221,7 +226,6 @@ function actualizarEstado(estado){
     return;
   }
 
-  // VISTA NORMAL
   document.getElementById('headerNormal').style.display='block';
   document.getElementById('cardResumen').style.display='block';
   document.getElementById('cardTimeline').style.display='block';
@@ -261,14 +265,11 @@ function actualizarEstado(estado){
   }
 }
 
-// ESCUCHA PRINCIPAL + FALLBACK A HISTORIAL
 if(pedidoId){
-  // 1. Escucha pedidos principal
   dbPedidos.ref('pedidos/'+pedidoId).on('value', snap=>{
     if(snap.exists()){
       pintarPedido(snap.val());
     } else {
-      // 2. Si lo borraron, busca en historial_entregados
       dbHist.ref('historial_entregados/'+pedidoId).once('value').then(h=>{
         if(h.exists()){
           actualizarEstado('entregado');
@@ -280,7 +281,6 @@ if(pedidoId){
       });
     }
   });
-  // 3. También escucha repartidor por si cambia a en_camino
   dbRep.ref('pedidos_en_camino/'+pedidoId).on('value', snap=>{
     if(snap.exists()){
       let v=snap.val();

@@ -11,7 +11,6 @@
 *{margin:0;padding:0;box-sizing:border-box;font-family:'Poppins',sans-serif}
 body{background:#0f0f0f;color:#fff;padding-bottom:100px;max-width:500px;margin:0 auto}
 .header-portada{position:relative;height:280px;overflow:hidden;background:#111}
-/* FONDO - Si no hay portada en Firebase, usa imagen por defecto */
 .header-portada img.portada-img{width:100%;height:100%;object-fit:cover;filter:brightness(0.55);display:block}
 .header-portada::after{content:'';position:absolute;inset:0;background:linear-gradient(to bottom, rgba(0,0,0,0.1) 0%, rgba(0,0,0,0.3) 40%, rgba(15,15,15,0.97) 100%)}
 .header-content{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;padding-top:20px}
@@ -75,6 +74,7 @@ body{background:#0f0f0f;color:#fff;padding-bottom:100px;max-width:500px;margin:0
 </div>
 
 <script>
+/* VINCULADO A SANTILLOS-MENU - Realtime Database */
 const firebaseConfigMenu={
   apiKey:"AIzaSyCvnHeXuZZ-2IOF3Oas09VNYJK_HLLkau8",
   authDomain:"santillos-menu.firebaseapp.com",
@@ -103,7 +103,7 @@ const firebaseConfigHistorial={
 const appMenu = firebase.initializeApp(firebaseConfigMenu, "menuApp");
 const appPedidos = firebase.initializeApp(firebaseConfigPedidos, "pedidosApp");
 const appHistorial = firebase.initializeApp(firebaseConfigHistorial, "historialApp");
-const dbMenu = appMenu.database();
+const dbMenu = appMenu.database(); // <-- SANTILLOS-MENU: aquí están categorías y productos
 const dbPedidos = appPedidos.database();
 const dbHistorial = appHistorial.database();
 
@@ -296,18 +296,22 @@ function guardar(){
   }catch(e){}
 }
 
-// CORREGIDO - Acepta productos en 'productos' O en 'menu', y varios nombres de campos
-function transformar(data){
+/* ENLACE SANTILLOS-MENU:
+   - Categorías: santillos-menu / categoryOrder
+   - Productos: santillos-menu / menu  (y también / productos por compatibilidad)
+   Estructura que lee:
+   menu: { "Comidas": { "id1": {nombre, precio, imagen, disponible} }, "Bebidas": {...} }
+   o menu: { "id1": {nombre, precio, imagen, categoria} }
+*/
+function transformarMenu(data){
   let agrupado={};
   let cats=[];
   if(!data) return {agrupado,cats};
-  // Si data es {Categoria: {id: producto}} o {id: producto}
   Object.entries(data).forEach(([key,val])=>{
     if(val && typeof val==='object' && !val.nombre && !val.name && !val.precio && !val.price){
-      // Es una categoría que contiene productos adentro
       Object.entries(val).forEach(([idReal2, p2])=>{
         if(!p2 || typeof p2!=='object') return;
-        let cat = (p2.categoria||key||'Extras').toString().trim();
+        let cat = (p2.categoria||p2.category||key||'Extras').toString().trim();
         if(!agrupado[cat]){ agrupado[cat]=[]; cats.push(cat); }
         agrupado[cat].push({
           idReal: idReal2,
@@ -332,45 +336,59 @@ function transformar(data){
   return {agrupado,cats};
 }
 
-function aplicarProductos(data){
+function aplicarMenu(data){
   if(!data) return false;
-  let res = transformar(data);
+  let res = transformarMenu(data);
   if(Object.keys(res.agrupado).length===0) return false;
   menuData=res.agrupado;
-  let pref=["Comidas","Bebidas","Postres","Promociones","Extras"];
-  let ord=[];
-  pref.forEach(p=>{ if(res.cats.includes(p)) ord.push(p); });
-  res.cats.forEach(c=>{ if(!ord.includes(c)) ord.push(c); });
-  categoryOrder=ord;
+  // Si ya hay un orden de Firebase, respétalo, si no usa este orden
+  if(categoryOrder.length===0){
+    let pref=["Comidas","Bebidas","Postres","Promociones","Extras"];
+    let ord=[];
+    pref.forEach(p=>{ if(res.cats.includes(p)) ord.push(p); });
+    res.cats.forEach(c=>{ if(!ord.includes(c)) ord.push(c); });
+    categoryOrder=ord;
+  } else {
+    res.cats.forEach(c=>{ if(!categoryOrder.includes(c)) categoryOrder.push(c); });
+  }
   if(!categoriaActiva) categoriaActiva=categoryOrder[0];
   renderCategorias();
   renderProductos();
   return true;
 }
 
-// 1. Intenta con 'productos'
-dbMenu.ref('productos').on('value', snap=>{
-  if(snap.exists() && aplicarProductos(snap.val())) return;
-  // Si no hay productos, intenta con 'menu'
-  dbMenu.ref('menu').once('value', snap2=>{
-    if(snap2.exists()) aplicarProductos(snap2.val());
-    else document.getElementById('productos').innerHTML='<div style="text-align:center;padding:30px;color:#999">No hay productos</div>';
-  });
-});
-// 2. También escucha 'menu' por si ahí están
-dbMenu.ref('menu').on('value', snap=>{
-  if(snap.exists() && Object.keys(menuData).length===0) aplicarProductos(snap.val());
-});
-// 3. Si hay un orden guardado en Firebase, úsalo
+// CATEGORÍAS DESDE SANTILLOS-MENU / categoryOrder
 dbMenu.ref('categoryOrder').on('value', snap=>{
-  if(snap.exists() && Array.isArray(snap.val()) && snap.val().length>0){
-    let ordenFirebase = snap.val().filter(c=> categoryOrder.includes(c));
-    categoryOrder.forEach(c=>{ if(!ordenFirebase.includes(c)) ordenFirebase.push(c); });
-    categoryOrder = ordenFirebase;
-    renderCategorias();
+  if(snap.exists()){
+    let orden = snap.val();
+    if(Array.isArray(orden) && orden.length>0){
+      categoryOrder = orden;
+      if(!categoriaActiva) categoriaActiva=categoryOrder[0];
+      renderCategorias();
+      renderProductos();
+    }
   }
 });
 
+// PRODUCTOS DESDE SANTILLOS-MENU / menu
+dbMenu.ref('menu').on('value', snap=>{
+  if(snap.exists()){
+    aplicarMenu(snap.val());
+  } else {
+    // Si no hay menu, intenta con productos
+    dbMenu.ref('productos').once('value', snap2=>{
+      if(snap2.exists()) aplicarMenu(snap2.val());
+      else document.getElementById('productos').innerHTML='<div style="text-align:center;padding:30px;color:#999">No hay productos</div>';
+    });
+  }
+});
+
+// PRODUCTOS DESDE SANTILLOS-MENU / productos (por si están ahí)
+dbMenu.ref('productos').on('value', snap=>{
+  if(snap.exists() && Object.keys(menuData).length===0) aplicarMenu(snap.val());
+});
+
+// LOGO Y PORTADA DESDE SANTILLOS-MENU / config
 dbMenu.ref('config').on('value', snap=>{
   if(!snap.exists()) return;
   const cfg = snap.val();

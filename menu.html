@@ -11,14 +11,15 @@
 *{margin:0;padding:0;box-sizing:border-box;font-family:'Poppins',sans-serif}
 body{background:#0f0f0f;color:#fff;padding-bottom:100px;max-width:500px;margin:0 auto}
 .header-portada{position:relative;height:280px;overflow:hidden;background:#111}
-.header-portada img.portada-img{width:100%;height:100%;object-fit:cover;filter:brightness(0.55)}
+/* FONDO - Si no hay portada en Firebase, usa imagen por defecto */
+.header-portada img.portada-img{width:100%;height:100%;object-fit:cover;filter:brightness(0.55);display:block}
 .header-portada::after{content:'';position:absolute;inset:0;background:linear-gradient(to bottom, rgba(0,0,0,0.1) 0%, rgba(0,0,0,0.3) 40%, rgba(15,15,15,0.97) 100%)}
 .header-content{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;padding-top:20px}
 .status-neon{position:absolute;top:14px;right:14px;background:rgba(0,0,0,0.6);border:1.5px solid #22c55e;color:#fff;padding:6px 14px;border-radius:20px;font-size:11px;font-weight:900;display:flex;align-items:center;gap:6px;box-shadow:0 0 12px #22c55e;animation:neonZoom 2s infinite ease-in-out;z-index:3}
 @keyframes neonZoom{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
-.logo-circle{width:110px;height:110px;background:#5e0a28;border-radius:50%;border:3px solid #fff;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.logo-circle{width:110px;height:110px;background:#5e0a28;border-radius:50%;border:3px solid #fff;display:flex;align-items:center;justify-content:center;overflow:hidden;font-size:52px;font-weight:900;color:#fff}
 .logo-circle img{width:100%;height:100%;object-fit:cover}
-.nombre-rest{font-size:32px;font-weight:900;margin-top:12px}
+.nombre-rest{font-size:32px;font-weight:900;margin-top:12px;text-shadow:0 2px 10px rgba(0,0,0,.8)}
 .sub-rest{font-size:11px;letter-spacing:3px;color:#ddd;margin-top:4px;font-weight:700}
 .categorias{display:flex;gap:10px;overflow-x:auto;padding:16px;background:#0f0f0f;position:sticky;top:0;z-index:10;scrollbar-width:none}
 .categorias::-webkit-scrollbar{display:none}
@@ -26,7 +27,7 @@ body{background:#0f0f0f;color:#fff;padding-bottom:100px;max-width:500px;margin:0
 .cat-btn.active{background:#fff;color:#111;border-color:#fff}
 .productos{padding:12px;display:grid;gap:12px}
 .product-card{background:#1c1c1c;border:1px solid #2a2a2a;border-radius:18px;display:flex;overflow:hidden;min-height:108px}
-.product-img-box{width:110px;min-width:110px;height:110px;background:#1a1a1a;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer}
+.product-img-box{width:110px;min-width:110px;height:110px;background:#1a1a1a;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer;font-size:36px}
 .product-img-box img{width:100%;height:100%;object-fit:cover}
 .product-info{flex:1;padding:14px 12px;display:flex;flex-direction:column;justify-content:space-between;position:relative;padding-right:115px}
 .product-name{font-weight:700;font-size:14px}
@@ -58,7 +59,7 @@ body{background:#0f0f0f;color:#fff;padding-bottom:100px;max-width:500px;margin:0
 </style>
 </head>
 <body>
-<div class="header-portada"><img class="portada-img" id="portadaImg" src=""><div class="status-neon">● ABIERTO</div><div class="header-content"><div class="logo-circle"><img id="logoImg" src="" style="display:none"><div id="logoTxt">S</div></div><div class="nombre-rest" id="nombreRest">Santillos</div><div class="sub-rest">DOLORES HIDALGO - COMIDA RAPIDA</div></div></div>
+<div class="header-portada"><img class="portada-img" id="portadaImg" src="https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=900&q=80" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1550547660-d9450f859349?w=900&q=80'"><div class="status-neon">● ABIERTO</div><div class="header-content"><div class="logo-circle"><img id="logoImg" src="" style="display:none" onerror="this.style.display='none';document.getElementById('logoTxt').style.display='block'"><div id="logoTxt">S</div></div><div class="nombre-rest" id="nombreRest">Santillos</div><div class="sub-rest">DOLORES HIDALGO - COMIDA RAPIDA</div></div></div>
 <div class="categorias" id="categorias"></div>
 <div class="productos" id="productos"></div>
 <div class="img-viewer-overlay" id="imgViewer" onclick="cerrarViewer()"><div class="img-viewer-card" onclick="event.stopPropagation()"><button class="btn-close-img" onclick="cerrarViewer()"><i class="fa-solid fa-xmark"></i></button><img id="viewerImg" src=""></div></div>
@@ -152,18 +153,13 @@ async function iniciarBloqueoTiempoReal(){
   ipActual = await obtenerIP();
   if(!ipActual) return;
   ipKeyActual = ipActual.replace(/\./g,'_');
-
-  // TIEMPO REAL - ESCUCHA DIRECTA DE SU IP
   dbHistorial.ref('ips_bloqueadas/'+ipKeyActual).on('value', snap=>{
     if(snap.exists() && snap.val().bloqueado){
       mostrarBloqueo();
     }else{
-      // Si lo desbloqueas, se quita solo
       verificarEnRegistro();
     }
   });
-
-  // También escucha cambios generales por si lo bloqueas por telefono
   dbHistorial.ref('ips_registro').on('value', snap=>{
     verificarEnRegistroSnap(snap);
   });
@@ -183,7 +179,6 @@ function verificarEnRegistroSnap(snap){
   }
   if(bloqueado) mostrarBloqueo();
   else{
-    // Solo oculta si tampoco está bloqueado por IP directa
     dbHistorial.ref('ips_bloqueadas/'+ipKeyActual).once('value').then(s=>{
       if(!s.exists() ||!s.val().bloqueado) ocultarBloqueo();
     });
@@ -200,7 +195,11 @@ iniciarBloqueoTiempoReal();
 
 function renderCategorias(){
  const d=document.getElementById('categorias');
- if(!d || categoryOrder.length===0) return;
+ if(!d) return;
+ if(categoryOrder.length===0){
+   d.innerHTML='<div style="color:#999;font-size:12px;padding:10px">Cargando categorías...</div>';
+   return;
+ }
  if(!categoriaActiva) categoriaActiva=categoryOrder[0];
  d.innerHTML='';
  categoryOrder.forEach(c=>{
@@ -214,7 +213,11 @@ function renderCategorias(){
 
 function renderProductos(){
  const cont=document.getElementById('productos');
- if(!cont||!categoriaActiva||!menuData[categoriaActiva]) return;
+ if(!cont) return;
+ if(!categoriaActiva||!menuData[categoriaActiva]){
+   cont.innerHTML='<div style="text-align:center;padding:30px;color:#999">No hay productos en esta categoría</div>';
+   return;
+ }
  const lista=menuData[categoriaActiva];
  let html='';
  lista.forEach((p)=>{
@@ -227,7 +230,8 @@ function renderProductos(){
   } else {
     accion = `<div class="qty-control"><button class="qty-btn" onclick="restar('${id}')">−</button><div class="qty-num" id="num-${id}">${cant}</div><button class="qty-btn" onclick="sumar('${id}')">+</button></div>`;
   }
-  html+=`<div class="product-card"><div class="product-img-box" onclick="abrirViewer('${p.img}')"><img src="${p.img}" loading="lazy"></div><div class="product-info"><div class="product-name">${p.name}</div><div class="product-bottom"><div class="product-price">$${p.price}</div></div><div class="action-right" id="act-${id}">${accion}</div></div></div>`;
+  let imgHtml = p.img ? `<img src="${p.img}" loading="lazy" onerror="this.parentElement.innerHTML='🍔'">` : '🍔';
+  html+=`<div class="product-card"><div class="product-img-box" onclick="abrirViewer('${p.img}')">${imgHtml}</div><div class="product-info"><div class="product-name">${p.name}</div><div class="product-bottom"><div class="product-price">$${p.price}</div></div><div class="action-right" id="act-${id}">${accion}</div></div></div>`;
  });
  cont.innerHTML=html;
 }
@@ -292,29 +296,46 @@ function guardar(){
   }catch(e){}
 }
 
+// CORREGIDO - Acepta productos en 'productos' O en 'menu', y varios nombres de campos
 function transformar(data){
   let agrupado={};
   let cats=[];
-  Object.entries(data).forEach(([idReal,val])=>{
-    let cat = (val.categoria||'Extras').trim();
+  if(!data) return {agrupado,cats};
+  // Si data es {Categoria: {id: producto}} o {id: producto}
+  Object.entries(data).forEach(([key,val])=>{
+    if(val && typeof val==='object' && !val.nombre && !val.name && !val.precio && !val.price){
+      // Es una categoría que contiene productos adentro
+      Object.entries(val).forEach(([idReal2, p2])=>{
+        if(!p2 || typeof p2!=='object') return;
+        let cat = (p2.categoria||key||'Extras').toString().trim();
+        if(!agrupado[cat]){ agrupado[cat]=[]; cats.push(cat); }
+        agrupado[cat].push({
+          idReal: idReal2,
+          name: p2.nombre||p2.name||'Sin nombre',
+          price: Number(p2.precio||p2.price||0),
+          img: p2.imagen||p2.img||p2.image||p2.foto||'',
+          disp: p2.disponible!==false && p2.disp!==false
+        });
+      });
+      return;
+    }
+    let cat = (val.categoria||val.category||'Extras').toString().trim();
     if(!agrupado[cat]){ agrupado[cat]=[]; cats.push(cat); }
     agrupado[cat].push({
-      idReal:idReal,
-      name:val.nombre||val.name||'Sin nombre',
+      idReal: key,
+      name: val.nombre||val.name||'Sin nombre',
       price: Number(val.precio||val.price||0),
-      img: val.imagen||val.img||'',
-      disp: val.disponible!==false
+      img: val.imagen||val.img||val.image||val.foto||'',
+      disp: val.disponible!==false && val.disp!==false
     });
   });
   return {agrupado,cats};
 }
 
-dbMenu.ref('productos').on('value', snap=>{
-  if(!snap.exists()){
-    document.getElementById('productos').innerHTML='<div style="text-align:center;padding:30px;color:#999">No hay productos</div>';
-    return;
-  }
-  let res = transformar(snap.val());
+function aplicarProductos(data){
+  if(!data) return false;
+  let res = transformar(data);
+  if(Object.keys(res.agrupado).length===0) return false;
   menuData=res.agrupado;
   let pref=["Comidas","Bebidas","Postres","Promociones","Extras"];
   let ord=[];
@@ -324,6 +345,30 @@ dbMenu.ref('productos').on('value', snap=>{
   if(!categoriaActiva) categoriaActiva=categoryOrder[0];
   renderCategorias();
   renderProductos();
+  return true;
+}
+
+// 1. Intenta con 'productos'
+dbMenu.ref('productos').on('value', snap=>{
+  if(snap.exists() && aplicarProductos(snap.val())) return;
+  // Si no hay productos, intenta con 'menu'
+  dbMenu.ref('menu').once('value', snap2=>{
+    if(snap2.exists()) aplicarProductos(snap2.val());
+    else document.getElementById('productos').innerHTML='<div style="text-align:center;padding:30px;color:#999">No hay productos</div>';
+  });
+});
+// 2. También escucha 'menu' por si ahí están
+dbMenu.ref('menu').on('value', snap=>{
+  if(snap.exists() && Object.keys(menuData).length===0) aplicarProductos(snap.val());
+});
+// 3. Si hay un orden guardado en Firebase, úsalo
+dbMenu.ref('categoryOrder').on('value', snap=>{
+  if(snap.exists() && Array.isArray(snap.val()) && snap.val().length>0){
+    let ordenFirebase = snap.val().filter(c=> categoryOrder.includes(c));
+    categoryOrder.forEach(c=>{ if(!ordenFirebase.includes(c)) ordenFirebase.push(c); });
+    categoryOrder = ordenFirebase;
+    renderCategorias();
+  }
 });
 
 dbMenu.ref('config').on('value', snap=>{

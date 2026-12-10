@@ -128,8 +128,27 @@ document.getElementById('nombre').addEventListener('input',guardarCliente);
 document.getElementById('telefono').addEventListener('input',guardarCliente);
 document.getElementById('referencia').addEventListener('input',guardarCliente);
 let map,markerTienda,markerCliente,directionsService,directionsRenderer,geocoder;
-function calcularRuta(destinoLatLng){if(!destinoLatLng||!directionsService)return;directionsService.route({origin:TIENDA,destination:destinoLatLng,travelMode:google.maps.TravelMode.DRIVING},(result,status)=>{if(status==='OK'){directionsRenderer.setDirections(result);const leg=result.routes[0].legs[0];distanciaKm=leg.distance.value/1000;document.getElementById('distanciaTxt').innerText=leg.distance.text+' ('+Math.round(leg.duration.value/60)+' min)';actualizarTotales();guardarCliente();}});}
-function ponerPinCliente(pos){if(!map)return;if(markerCliente){markerCliente.setPosition(pos);}else{markerCliente=new google.maps.Marker({position:pos,map:map,title:"Tu ubicación",icon:{url:"https://maps.google.com/mapfiles/ms/icons/red-dot.png",scaledSize:new google.maps.Size(28,28)}});}map.panTo(pos);map.setZoom(17);}
+// CORREGIDO MAPA - Solo se ajusta UNA SOLA VEZ al entrar, ya no parpadea
+let vistaMapaYaAjustada=false;
+function ajustarVistaMapaUnaVez(){
+  if(vistaMapaYaAjustada) return;
+  if(!map) return;
+  if(!latCliente || !lngCliente) return;
+  vistaMapaYaAjustada=true;
+  let bounds=new google.maps.LatLngBounds();
+  bounds.extend(TIENDA);
+  bounds.extend({lat:latCliente,lng:lngCliente});
+  map.fitBounds(bounds, 60);
+}
+function calcularRuta(destinoLatLng){if(!destinoLatLng||!directionsService)return;directionsService.route({origin:TIENDA,destination:destinoLatLng,travelMode:google.maps.TravelMode.DRIVING},(result,status)=>{if(status==='OK'){directionsRenderer.setDirections(result);const leg=result.routes[0].legs[0];distanciaKm=leg.distance.value/1000;document.getElementById('distanciaTxt').innerText=leg.distance.text+' ('+Math.round(leg.duration.value/60)+' min)';actualizarTotales();guardarCliente();ajustarVistaMapaUnaVez();}});}
+function ponerPinCliente(pos){
+  if(!map) return;
+  if(markerCliente){markerCliente.setPosition(pos);}
+  else{markerCliente=new google.maps.Marker({position:pos,map:map,title:"Tu ubicación",icon:{url:"https://maps.google.com/mapfiles/ms/icons/red-dot.png",scaledSize:new google.maps.Size(28,28)}});}
+  // CORREGIDO - Antes hacía panTo + setZoom(17) cada vez que el GPS se movía, por eso parpadeaba.
+  // Ahora solo ajusta la vista UNA VEZ, después solo mueve el pin por dentro, sin mover la cámara.
+  ajustarVistaMapaUnaVez();
+}
 function iniciarSeguimientoTiempoReal(){if(!navigator.geolocation)return;navigator.geolocation.watchPosition(function(p){let pos={lat:p.coords.latitude,lng:p.coords.longitude};latCliente=pos.lat;lngCliente=pos.lng;ponerPinCliente(pos);calcularRuta(pos);guardarCliente();},function(){},{enableHighAccuracy:true,maximumAge:5000,timeout:10000});}
 function initMap(){
 let centroInicial=(latCliente&&lngCliente)?{lat:latCliente,lng:lngCliente}:TIENDA;
@@ -138,7 +157,7 @@ const ESTILO_LIMPIO=[{featureType:"poi",elementType:"labels",stylers:[{visibilit
 map=new google.maps.Map(document.getElementById("map"),{center:centroInicial,zoom:zoomInicial,disableDefaultUI:false,mapTypeControl:false,streetViewControl:false,fullscreenControl:false,styles:ESTILO_LIMPIO});
 geocoder=new google.maps.Geocoder();
 directionsService=new google.maps.DirectionsService();
-directionsRenderer=new google.maps.DirectionsRenderer({map:map,suppressMarkers:true,polylineOptions:{strokeColor:"#5e0a28",strokeWeight:5,strokeOpacity:0.9}});
+directionsRenderer=new google.maps.DirectionsRenderer({map:map,suppressMarkers:true,preserveViewport:true,polylineOptions:{strokeColor:"#5e0a28",strokeWeight:5,strokeOpacity:0.9}});
 // RESTAURANTE - Casita de GitHub, sin fondo blanco, chiquita
 markerTienda=new google.maps.Marker({position:TIENDA,map:map,title:"Santillos",icon:{url:"santillos-casa-sin-fondo.png",scaledSize:new google.maps.Size(38,34),anchor:new google.maps.Point(19,34)}});
 if(latCliente&&lngCliente){let pos={lat:latCliente,lng:lngCliente};ponerPinCliente(pos);calcularRuta(pos);}

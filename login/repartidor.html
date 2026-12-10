@@ -71,6 +71,7 @@ body{background:#f7f3f6;color:#222;min-height:100vh;display:flex}
 .addr-text{flex:1}
 .addr-text p{font-size:12px;color:#111;line-height:1.4;font-weight:600}
 .addr-text p.verde{color:#16a34a;font-weight:700;margin-top:4px;font-size:12px}
+.addr-label{font-size:9px;color:#5c0f2a;font-weight:800;letter-spacing:.5px;text-transform:uppercase}
 .btn-icon-mapa{width:38px;height:38px;border-radius:50%;background:#5c0f2a;color:#fff;border:none;display:flex;align-items:center;justify-content:center;font-size:16px;cursor:pointer;flex-shrink:0}
 .mapa-mini{width:100%;height:150px;border:0;border-radius:14px;background:#eee;overflow:hidden}
 .mapa-mini iframe{width:100%;height:100%;border:0}
@@ -166,9 +167,9 @@ body{background:#f7f3f6;color:#222;min-height:100vh;display:flex}
 
 <div class="modal-mapa" id="modalMapa">
   <div class="mapa-top"><div><b id="tituloMapa">Ruta de entrega</b><br><span id="subMapa">Tu ubicación en tiempo real</span></div><button class="btn-cerrar-mapa" onclick="cerrarMapa()"><i class="fa-solid fa-xmark"></i></button></div>
-  <div class="leyenda-mapa"><span><span class="punto-rojo"></span> Donde se entrega</span><span><span class="punto-verde"></span> Repartidor</span></div>
+  <div class="leyenda-mapa"><span><span class="punto-rojo"></span> Donde se entrega</span><span><span class="punto-verde"></span> Repartidor</span><span><i class="fa-solid fa-motorcycle"></i> Moto</span></div>
   <iframe id="frameMapaGoogle" class="mapa-frame" src="" allowfullscreen loading="lazy"></iframe>
-  <div class="mapa-bottom"><button class="btn-cerrar2" onclick="cerrarMapa()">Cerrar</button><button class="btn-ir-google" id="btnIrGoogle"><i class="fa-solid fa-location-arrow"></i> Ir con Google Maps</button></div>
+  <div class="mapa-bottom"><button class="btn-cerrar2" onclick="cerrarMapa()">Cerrar</button><button class="btn-ir-google" id="btnIrGoogle"><i class="fa-solid fa-location-arrow"></i> Ir con Google Maps - Moto</button></div>
 </div>
 
 <div class="confirm-overlay" id="overlayConfirm"><div class="confirm-card" id="cardConfirm"></div></div>
@@ -209,6 +210,16 @@ window.goTo=function(id,el){
 let cache=[]; let idsVistos=new Set(); let primer=true; let nuevos=new Set(); let expandidos=new Set();
 let cancelIdActual=null; let motivoSeleccionado=''; let ipCliente='';
 let watchId=null; let destinoActual=null; let ultimoUpdateRuta=0;
+// CORREGIDO - Contabilidad desde que le llega al repartidor, desde cero
+let llegadaRepartidor={};
+try{ llegadaRepartidor = JSON.parse(localStorage.getItem('santillos_llegada_repa')||'{}'); }catch(e){ llegadaRepartidor={}; }
+function guardarLlegada(){
+  try{ localStorage.setItem('santillos_llegada_repa', JSON.stringify(llegadaRepartidor)); }catch(e){}
+}
+function getTiempoLlegada(p){
+  // Prioridad: hora que le llegó al repartidor, no hora que se creó el pedido
+  return p.llegadaRepartidor || p.asignadoEn || p.llegadaRepa || llegadaRepartidor[p.firebaseId] || p.listoEn || p.timestamp || p.creadoEn || Date.now();
+}
 async function obtenerIP(){try{ let r=await fetch('https://api.ipify.org?format=json'); let d=await r.json(); return d.ip||''; }catch(e){ return 'sin-ip'; }}
 obtenerIP().then(ip=>ipCliente=ip);
 function init(){
@@ -216,6 +227,15 @@ function init(){
     let data=snap.val()||{};
     let lista=Object.entries(data).map(([k,v])=>({firebaseId:k, ...v}));
     lista.sort((a,b)=>(a.correlativo||0)-(b.correlativo||0));
+    // Cuando le llega al repartidor, guarda la hora y empieza desde cero
+    lista.forEach(x=>{
+      if(!llegadaRepartidor[x.firebaseId]){
+        llegadaRepartidor[x.firebaseId] = x.llegadaRepartidor || x.asignadoEn || Date.now();
+      }
+    });
+    // Limpia los que ya no están
+    Object.keys(llegadaRepartidor).forEach(id=>{ if(!lista.find(x=>x.firebaseId===id)) delete llegadaRepartidor[id]; });
+    guardarLlegada();
     if(!primer){
       let diff=lista.filter(x=>!idsVistos.has(x.firebaseId));
       if(diff.length){ diff.forEach(d=>{ nuevos.add(d.firebaseId); setTimeout(()=>{ nuevos.delete(d.firebaseId); render(); },10000)}); sonar(); }
@@ -226,33 +246,32 @@ function init(){
   });
 }
 init();
+// Actualiza el "Hace X min" cada 30 seg, contando desde que le llegó al repartidor
+setInterval(()=>{ if(cache.length) render(); }, 30000);
 let ctx=null; function sonar(){ try{ if(!ctx) ctx=new (window.AudioContext||window.webkitAudioContext)(); const t=ctx.currentTime; [0,0.3].forEach((d,i)=>{ const o=ctx.createOscillator(); const g=ctx.createGain(); o.frequency.setValueAtTime(i?1200:900, t+d); o.frequency.exponentialRampToValueAtTime(i?900:700, t+d+0.3); g.gain.setValueAtTime(0,t+d); g.gain.linearRampToValueAtTime(0.9,t+d+0.02); g.gain.exponentialRampToValueAtTime(0.01,t+d+0.5); o.connect(g); g.connect(ctx.destination); o.start(t+d); o.stop(t+d+0.6); }); if(navigator.vibrate) navigator.vibrate([200,100,200]); }catch(e){} }
 function timeAgo(ts){ if(!ts) return 'Ahora'; let diff=Math.floor((Date.now()-ts)/60000); if(diff<1) return 'Ahora'; if(diff<60) return `Hace ${diff} min`; return `Hace ${Math.floor(diff/60)} h`; }
 function limpiarDireccionMapa(dir){ return (dir||'').replace(/, México.*$/,'').trim(); }
-// CORREGIDO - Toma siempre el texto de la dirección, no el lat/lng viejo
-// Si el cliente cambió la dirección, usa la CORREGIDA que está en el texto
 function abrirRutaGoogle(titulo, subtitulo, destLat, destLng, destTexto){
   document.getElementById('tituloMapa').innerText=titulo;
   document.getElementById('subMapa').innerText=subtitulo;
   document.getElementById('modalMapa').classList.add('show');
   destinoActual={lat:destLat, lng:destLng, texto:destTexto};
   document.getElementById('btnIrGoogle').onclick=function(){
-    window.open('https://www.google.com/maps/dir/?api=1&origin=My+Location&destination='+destLat+','+destLng,'_blank');
+    // CORREGIDO - Motocicleta, no automóvil. Así no lo manda por donde pasa el tren.
+    window.open('https://www.google.com/maps/dir/?api=1&origin=My+Location&destination='+destLat+','+destLng+'&travelmode=two-wheeler','_blank');
   };
   if(!navigator.geolocation){ alert('Activa tu GPS'); return; }
-  // Toma la ubicación del repartidor INMEDIATAMENTE
   navigator.geolocation.getCurrentPosition((pos)=>{
     let rLat=pos.coords.latitude, rLng=pos.coords.longitude;
-    // RUTA GOOGLE: origen = REPARTIDOR (pin VERDE) -> destino = ENTREGA (pin ROJO normal de Google)
-    // Así ya no queda el mismo punto en los dos
-    document.getElementById('frameMapaGoogle').src='https://www.google.com/maps?saddr='+rLat+','+rLng+'&daddr='+destLat+','+destLng+'&output=embed';
+    // CORREGIDO - Ruta MOTO: travelmode=two-wheeler
+    document.getElementById('frameMapaGoogle').src='https://www.google.com/maps?saddr='+rLat+','+rLng+'&daddr='+destLat+','+destLng+'&travelmode=two-wheeler&output=embed';
     if(watchId) navigator.geolocation.clearWatch(watchId);
     watchId=navigator.geolocation.watchPosition((p2)=>{
       let nLat=p2.coords.latitude, nLng=p2.coords.longitude;
       let ahora=Date.now();
       if(ahora-ultimoUpdateRuta>10000){
         ultimoUpdateRuta=ahora;
-        document.getElementById('frameMapaGoogle').src='https://www.google.com/maps?saddr='+nLat+','+nLng+'&daddr='+destLat+','+destLng+'&output=embed';
+        document.getElementById('frameMapaGoogle').src='https://www.google.com/maps?saddr='+nLat+','+nLng+'&daddr='+destLat+','+destLng+'&travelmode=two-wheeler&output=embed';
       }
     },null,{enableHighAccuracy:true, maximumAge:3000});
   },()=>{ alert('Activa tu GPS para ver la ruta'); },{enableHighAccuracy:true});
@@ -269,12 +288,10 @@ window.abrirRutaRecoger=function(id){
 window.iniciarRecorrido=async function(id){
   const p=cache.find(x=>x.firebaseId===id); if(!p) return;
   const cliente=p.cliente||{};
-  // SIEMPRE EL TEXTO QUE ESTÁ EN PANTALLA - si el cliente cambió la dirección, usa la CORREGIDA
   const dirCorr=(p.direccionCorregida||cliente.direccionCorregida||'').trim();
   const dirGPS=(p.direccionOriginal||cliente.direccionOriginal||cliente.direccion||p.direccion||'').trim();
   const destinoTexto=limpiarDireccionMapa(dirCorr||dirGPS);
   console.log('ENTREGA TEXTO:', destinoTexto, 'CORREGIDA:', dirCorr);
-  // Geocodifica SIEMPRE el texto, NO uses el lat/lng viejo del pedido
   let dLat=null, dLng=null;
   try{
     let r=await fetch('https://nominatim.openstreetmap.org/search?format=json&q='+encodeURIComponent(destinoTexto+', Dolores Hidalgo, Guanajuato')+'&limit=1');
@@ -286,7 +303,7 @@ window.iniciarRecorrido=async function(id){
     dLng=cliente.lng||p.lng||-100.9340;
   }
   console.log('ENTREGA COORDS:', dLat, dLng);
-  abrirRutaGoogle('Ruta de entrega', destinoTexto, dLat, dLng, destinoTexto);
+  abrirRutaGoogle('Ruta de entrega - Moto', destinoTexto, dLat, dLng, destinoTexto);
 }
 function mostrarConfirm(tipo, onConfirm){
   const overlay=document.getElementById('overlayConfirm');
@@ -372,15 +389,22 @@ function render(){
     const tel = cliente.telefono || p.telefono || '';
     const dirGPS = p.direccionOriginal || cliente.direccionOriginal || cliente.direccion || p.direccion || '';
     const dirCorregida = p.direccionCorregida || cliente.direccionCorregida || '';
+    // CORREGIDO - Dirección fija: la corregida manda, si no hay, la original. Ya no se mezclan.
     const dirEntrega = limpiarDireccionMapa(dirCorregida || dirGPS);
+    const dirMostrar = dirEntrega || 'Sin dirección - Revisar con cliente';
+    // Mapa mini: si hay texto usa texto, si no usa coordenadas para que sí aparezca
+    const latEntrega = cliente.lat || p.lat || '';
+    const lngEntrega = cliente.lng || p.lng || '';
+    const mapaSrc = dirEntrega ? 'https://www.google.com/maps?q='+encodeURIComponent(dirEntrega+', Dolores Hidalgo')+'&z=15&output=embed' : (latEntrega ? 'https://www.google.com/maps?q='+latEntrega+','+lngEntrega+'&z=15&output=embed' : 'https://www.google.com/maps?q=Dolores+Hidalgo&z=13&output=embed');
     const productos = p.productos ? (Array.isArray(p.productos)?p.productos:Object.values(p.productos)) : [];
-    const hace = timeAgo(p.timestamp || p.creadoEn || p.listoEn);
+    // CORREGIDO - Desde que le llega al repartidor, desde cero
+    const hace = timeAgo(getTiempoLlegada(p));
     const esNuevo = nuevos.has(p.firebaseId);
     const subtotal = p.subtotal || 0;
     const envio = p.envio!=null ? p.envio : (p.costoEnvio||0);
     const esGratis = Number(envio||0)===0;
     const prodHtml = productos.map(pr=>`<div class="prod-item"><span class="prod-qty">${pr.cant||pr.cantidad||1}x</span><span class="prod-name">${pr.nombre}</span><span class="prod-price">$${Number(pr.precio||0)*Number(pr.cant||pr.cantidad||1)}</span></div>`).join('');
-    return `<div class="card ${esNuevo?'nuevo':''}"><div class="card-head"><div class="pedido-badge">Pedido #${idShort}</div><div class="meta-head"><span><i class="fa-regular fa-clock"></i> ${hace}</span></div></div><div class="card-body"><div class="col-rep"><div class="client-box"><div class="client-icon"><i class="fa-solid fa-user"></i></div><div class="client-info"><small>Cliente</small><b>${nombre}</b><span><i class="fa-solid fa-phone"></i> ${tel}</span></div><button class="btn-call" onclick="window.open('tel:${tel}')"><i class="fa-solid fa-phone"></i></button></div><div class="addr-box"><i class="fa-solid fa-location-dot addr-icon"></i><div class="addr-text"><p>${limpiarDireccionMapa(dirGPS)}</p>${dirCorregida?`<p class="verde"><i class="fa-solid fa-circle-check"></i> ${limpiarDireccionMapa(dirCorregida)}</p>`:''}</div><button class="btn-icon-mapa" onclick="abrirRutaRecoger('${p.firebaseId}')" title="Ruta para recoger"><i class="fa-solid fa-map-location-dot"></i></button></div></div><div class="col-rep"><div class="section-title"><h3>Productos</h3><div class="count-pill"><i class="fa-solid fa-utensils"></i> ${productos.length} prod</div></div><div class="prod-list">${prodHtml||'<div style="font-size:12px;color:#888">Sin productos</div>'}</div><div class="resumen-box"><div class="fila-resumen"><span>Subtotal</span><span>$${subtotal}</span></div><div class="fila-resumen"><span>Envío</span><span class="${esGratis?'envio-gratis':''}">${esGratis?'GRATIS':'$'+envio}</span></div><div class="fila-resumen total"><span>Total a cobrar</span><b>$${p.total||0}</b></div></div></div><div class="col-rep"><div class="mapa-mini"><iframe src="https://www.google.com/maps?q=${encodeURIComponent(dirEntrega)}&z=15&output=embed" loading="lazy"></iframe></div><button class="btn-iniciar" onclick="iniciarRecorrido('${p.firebaseId}')"><i class="fa-solid fa-play"></i> Iniciar recorrido</button></div></div><div class="actions"><button class="btn btn-green" onclick="toggleExpand('${p.firebaseId}')"><i class="fa-solid fa-hand"></i> Lo tengo</button><button class="btn btn-yellow" onclick="cambiarEstado('${p.firebaseId}','en_camino')"><i class="fa-solid fa-motorcycle"></i> En camino</button><button class="btn btn-vino" onclick="cambiarEstado('${p.firebaseId}','entregado')"><i class="fa-solid fa-check"></i> Entregado</button><button class="btn btn-outline" onclick="cambiarEstado('${p.firebaseId}','cancelado')"><i class="fa-solid fa-ban"></i> Cancelar</button></div></div>`;
+    return `<div class="card ${esNuevo?'nuevo':''}"><div class="card-head"><div class="pedido-badge">Pedido #${idShort}</div><div class="meta-head"><span><i class="fa-regular fa-clock"></i> ${hace}</span></div></div><div class="card-body"><div class="col-rep"><div class="client-box"><div class="client-icon"><i class="fa-solid fa-user"></i></div><div class="client-info"><small>Cliente</small><b>${nombre}</b><span><i class="fa-solid fa-phone"></i> ${tel}</span></div><button class="btn-call" onclick="window.open('tel:${tel}')"><i class="fa-solid fa-phone"></i></button></div><div class="addr-box"><i class="fa-solid fa-location-dot addr-icon"></i><div class="addr-text"><span class="addr-label">Dirección de entrega</span><p>${dirMostrar}</p></div><button class="btn-icon-mapa" onclick="abrirRutaRecoger('${p.firebaseId}')" title="Ruta para recoger"><i class="fa-solid fa-map-location-dot"></i></button></div></div><div class="col-rep"><div class="section-title"><h3>Productos</h3><div class="count-pill"><i class="fa-solid fa-utensils"></i> ${productos.length} prod</div></div><div class="prod-list">${prodHtml||'<div style="font-size:12px;color:#888">Sin productos</div>'}</div><div class="resumen-box"><div class="fila-resumen"><span>Subtotal</span><span>$${subtotal}</span></div><div class="fila-resumen"><span>Envío</span><span class="${esGratis?'envio-gratis':''}">${esGratis?'GRATIS':'$'+envio}</span></div><div class="fila-resumen total"><span>Total a cobrar</span><b>$${p.total||0}</b></div></div></div><div class="col-rep"><div class="mapa-mini"><iframe src="${mapaSrc}" loading="lazy"></iframe></div><button class="btn-iniciar" onclick="iniciarRecorrido('${p.firebaseId}')"><i class="fa-solid fa-play"></i> Iniciar recorrido</button></div></div><div class="actions"><button class="btn btn-green" onclick="toggleExpand('${p.firebaseId}')"><i class="fa-solid fa-hand"></i> Lo tengo</button><button class="btn btn-yellow" onclick="cambiarEstado('${p.firebaseId}','en_camino')"><i class="fa-solid fa-motorcycle"></i> En camino</button><button class="btn btn-vino" onclick="cambiarEstado('${p.firebaseId}','entregado')"><i class="fa-solid fa-check"></i> Entregado</button><button class="btn btn-outline" onclick="cambiarEstado('${p.firebaseId}','cancelado')"><i class="fa-solid fa-ban"></i> Cancelar</button></div></div>`;
   }).join('');
 }
 window.cambiarEstado=function(id, estado){

@@ -210,30 +210,55 @@ window.goTo=function(id,el){
 let cache=[]; let idsVistos=new Set(); let primer=true; let nuevos=new Set(); let expandidos=new Set();
 let cancelIdActual=null; let motivoSeleccionado=''; let ipCliente='';
 let watchId=null; let destinoActual=null; let ultimoUpdateRuta=0;
-// CORREGIDO - Contabilidad desde que le llega al repartidor, desde cero
 let llegadaRepartidor={};
 try{ llegadaRepartidor = JSON.parse(localStorage.getItem('santillos_llegada_repa')||'{}'); }catch(e){ llegadaRepartidor={}; }
-function guardarLlegada(){
-  try{ localStorage.setItem('santillos_llegada_repa', JSON.stringify(llegadaRepartidor)); }catch(e){}
+function guardarLlegada(){ try{ localStorage.setItem('santillos_llegada_repa', JSON.stringify(llegadaRepartidor)); }catch(e){} }
+function getTiempoLlegada(p){ return p.llegadaRepartidor || p.asignadoEn || p.llegadaRepa || llegadaRepartidor[p.firebaseId] || p.listoEn || p.timestamp || p.creadoEn || Date.now(); }
+// CORREGIDO - Ubicación del repartidor en tiempo real, guardada en Realtime Database Santillos Repartidor
+let repartidorUbicacion = null;
+let watchRepartidorId = null;
+let ultimoGuardadoUbicacion = 0;
+function getRepUser(){
+  return localStorage.getItem('santillos_rep_user') || localStorage.getItem('santillos_repartidor_user') || 'repa';
 }
-function getTiempoLlegada(p){
-  // Prioridad: hora que le llegó al repartidor, no hora que se creó el pedido
-  return p.llegadaRepartidor || p.asignadoEn || p.llegadaRepa || llegadaRepartidor[p.firebaseId] || p.listoEn || p.timestamp || p.creadoEn || Date.now();
+function guardarUbicacionRepartidor(lat, lng){
+  repartidorUbicacion = { lat: lat, lng: lng, timestamp: Date.now() };
+  try{ localStorage.setItem('santillos_ubicacion_repa', JSON.stringify(repartidorUbicacion)); }catch(e){}
+  // Solo guarda en Firebase cada 10 seg para no saturar, pero en memoria siempre está actual
+  let ahora = Date.now();
+  if(ahora - ultimoGuardadoUbicacion < 10000) return;
+  ultimoGuardadoUbicacion = ahora;
+  try{
+    dbRepartidor.ref('ubicacion_repartidor/' + getRepUser()).set({
+      lat: lat, lng: lng, timestamp: Date.now(), fecha: new Date().toISOString(), usuario: getRepUser(), enLinea: true
+    });
+    // También en cada pedido activo, para unificar con la dirección de entrega
+    cache.forEach(p=>{
+      dbRepartidor.ref('pedidos_en_camino/' + p.firebaseId + '/repartidorUbicacion').set({ lat: lat, lng: lng, timestamp: Date.now() });
+    });
+  }catch(e){}
+}
+function iniciarTrackingRepartidor(){
+  if(!navigator.geolocation) return;
+  if(watchRepartidorId) return;
+  // Primero toma la que ya está guardada
+  try{
+    let guardada = JSON.parse(localStorage.getItem('santillos_ubicacion_repa')||'null');
+    if(guardada && guardada.lat) repartidorUbicacion = guardada;
+  }catch(e){}
+  watchRepartidorId = navigator.geolocation.watchPosition((pos)=>{
+    guardarUbicacionRepartidor(pos.coords.latitude, pos.coords.longitude);
+  }, null, { enableHighAccuracy: true, maximumAge: 3000, timeout: 10000 });
 }
 async function obtenerIP(){try{ let r=await fetch('https://api.ipify.org?format=json'); let d=await r.json(); return d.ip||''; }catch(e){ return 'sin-ip'; }}
 obtenerIP().then(ip=>ipCliente=ip);
 function init(){
+  iniciarTrackingRepartidor();
   dbRepartidor.ref('pedidos_en_camino').on('value', snap=>{
     let data=snap.val()||{};
     let lista=Object.entries(data).map(([k,v])=>({firebaseId:k, ...v}));
     lista.sort((a,b)=>(a.correlativo||0)-(b.correlativo||0));
-    // Cuando le llega al repartidor, guarda la hora y empieza desde cero
-    lista.forEach(x=>{
-      if(!llegadaRepartidor[x.firebaseId]){
-        llegadaRepartidor[x.firebaseId] = x.llegadaRepartidor || x.asignadoEn || Date.now();
-      }
-    });
-    // Limpia los que ya no están
+    lista.forEach(x=>{ if(!llegadaRepartidor[x.firebaseId]){ llegadaRepartidor[x.firebaseId] = x.llegadaRepartidor || x.asignadoEn || Date.now(); } });
     Object.keys(llegadaRepartidor).forEach(id=>{ if(!lista.find(x=>x.firebaseId===id)) delete llegadaRepartidor[id]; });
     guardarLlegada();
     if(!primer){
@@ -246,35 +271,74 @@ function init(){
   });
 }
 init();
-// Actualiza el "Hace X min" cada 30 seg, contando desde que le llegó al repartidor
 setInterval(()=>{ if(cache.length) render(); }, 30000);
 let ctx=null; function sonar(){ try{ if(!ctx) ctx=new (window.AudioContext||window.webkitAudioContext)(); const t=ctx.currentTime; [0,0.3].forEach((d,i)=>{ const o=ctx.createOscillator(); const g=ctx.createGain(); o.frequency.setValueAtTime(i?1200:900, t+d); o.frequency.exponentialRampToValueAtTime(i?900:700, t+d+0.3); g.gain.setValueAtTime(0,t+d); g.gain.linearRampToValueAtTime(0.9,t+d+0.02); g.gain.exponentialRampToValueAtTime(0.01,t+d+0.5); o.connect(g); g.connect(ctx.destination); o.start(t+d); o.stop(t+d+0.6); }); if(navigator.vibrate) navigator.vibrate([200,100,200]); }catch(e){} }
 function timeAgo(ts){ if(!ts) return 'Ahora'; let diff=Math.floor((Date.now()-ts)/60000); if(diff<1) return 'Ahora'; if(diff<60) return `Hace ${diff} min`; return `Hace ${Math.floor(diff/60)} h`; }
 function limpiarDireccionMapa(dir){ return (dir||'').replace(/, México.*$/,'').trim(); }
+// CORREGIDO - Extrae la dirección de TODOS los campos posibles, no solo de uno. Si viene como objeto la arma completa.
+function direccionAString(v){
+  if(!v) return '';
+  if(typeof v === 'string') return v.trim();
+  if(typeof v === 'object'){
+    let partes = [v.calle, v.numero, v.num, v.colonia, v.barrio, v.referencia, v.direccion, v.address, v.ciudad, v.cp].filter(Boolean);
+    if(partes.length) return partes.join(' ').trim();
+    return '';
+  }
+  return String(v).trim();
+}
+function extraerDireccionEntrega(p){
+  const cliente = p.cliente || {};
+  let candidatos = [
+    p.direccionCorregida, cliente.direccionCorregida,
+    p.direccionEntrega, cliente.direccionEntrega,
+    p.direccion, cliente.direccion,
+    p.direccionOriginal, cliente.direccionOriginal,
+    p.address, cliente.address,
+    cliente.direccionCompleta, p.direccionCompleta,
+    cliente.ubicacion, p.ubicacion
+  ];
+  for(let c of candidatos){
+    let s = direccionAString(c);
+    if(s && s.length > 3) return limpiarDireccionMapa(s);
+  }
+  // Si el cliente tiene referencia + dirección por separado, únelas
+  let ref = direccionAString(cliente.referencia || p.referencia);
+  if(ref && ref.length > 3) return limpiarDireccionMapa(ref);
+  return '';
+}
 function abrirRutaGoogle(titulo, subtitulo, destLat, destLng, destTexto){
   document.getElementById('tituloMapa').innerText=titulo;
   document.getElementById('subMapa').innerText=subtitulo;
   document.getElementById('modalMapa').classList.add('show');
   destinoActual={lat:destLat, lng:destLng, texto:destTexto};
   document.getElementById('btnIrGoogle').onclick=function(){
-    // CORREGIDO - Motocicleta, no automóvil. Así no lo manda por donde pasa el tren.
-    window.open('https://www.google.com/maps/dir/?api=1&origin=My+Location&destination='+destLat+','+destLng+'&travelmode=two-wheeler','_blank');
+    // Usa la ubicación guardada del repartidor, unificada con la entrega
+    let oLat = repartidorUbicacion ? repartidorUbicacion.lat : null;
+    let oLng = repartidorUbicacion ? repartidorUbicacion.lng : null;
+    let origin = (oLat && oLng) ? oLat + ',' + oLng : 'My+Location';
+    window.open('https://www.google.com/maps/dir/?api=1&origin=' + origin + '&destination=' + destLat + ',' + destLng + '&travelmode=two-wheeler','_blank');
   };
   if(!navigator.geolocation){ alert('Activa tu GPS'); return; }
-  navigator.geolocation.getCurrentPosition((pos)=>{
-    let rLat=pos.coords.latitude, rLng=pos.coords.longitude;
-    // CORREGIDO - Ruta MOTO: travelmode=two-wheeler
+  // CORREGIDO - Usa la ubicación YA GUARDADA del repartidor, no una nueva cada vez. Así no salen 2 ubicaciones diferentes.
+  function pintarRutaConOrigen(rLat, rLng){
+    guardarUbicacionRepartidor(rLat, rLng);
     document.getElementById('frameMapaGoogle').src='https://www.google.com/maps?saddr='+rLat+','+rLng+'&daddr='+destLat+','+destLng+'&travelmode=two-wheeler&output=embed';
     if(watchId) navigator.geolocation.clearWatch(watchId);
     watchId=navigator.geolocation.watchPosition((p2)=>{
       let nLat=p2.coords.latitude, nLng=p2.coords.longitude;
+      guardarUbicacionRepartidor(nLat, nLng);
       let ahora=Date.now();
       if(ahora-ultimoUpdateRuta>10000){
         ultimoUpdateRuta=ahora;
         document.getElementById('frameMapaGoogle').src='https://www.google.com/maps?saddr='+nLat+','+nLng+'&daddr='+destLat+','+destLng+'&travelmode=two-wheeler&output=embed';
       }
     },null,{enableHighAccuracy:true, maximumAge:3000});
-  },()=>{ alert('Activa tu GPS para ver la ruta'); },{enableHighAccuracy:true});
+  }
+  if(repartidorUbicacion && repartidorUbicacion.lat){
+    pintarRutaConOrigen(repartidorUbicacion.lat, repartidorUbicacion.lng);
+  } else {
+    navigator.geolocation.getCurrentPosition((pos)=>{ pintarRutaConOrigen(pos.coords.latitude, pos.coords.longitude); },()=>{ alert('Activa tu GPS para ver la ruta'); },{enableHighAccuracy:true});
+  }
 }
 window.cerrarMapa=function(){
   document.getElementById('modalMapa').classList.remove('show');
@@ -288,22 +352,27 @@ window.abrirRutaRecoger=function(id){
 window.iniciarRecorrido=async function(id){
   const p=cache.find(x=>x.firebaseId===id); if(!p) return;
   const cliente=p.cliente||{};
-  const dirCorr=(p.direccionCorregida||cliente.direccionCorregida||'').trim();
-  const dirGPS=(p.direccionOriginal||cliente.direccionOriginal||cliente.direccion||p.direccion||'').trim();
-  const destinoTexto=limpiarDireccionMapa(dirCorr||dirGPS);
-  console.log('ENTREGA TEXTO:', destinoTexto, 'CORREGIDA:', dirCorr);
+  // CORREGIDO - Dirección de entrega unificada, la misma que se muestra del lado izquierdo
+  const destinoTexto = extraerDireccionEntrega(p);
+  console.log('ENTREGA TEXTO:', destinoTexto);
   let dLat=null, dLng=null;
-  try{
-    let r=await fetch('https://nominatim.openstreetmap.org/search?format=json&q='+encodeURIComponent(destinoTexto+', Dolores Hidalgo, Guanajuato')+'&limit=1');
-    let j=await r.json();
-    if(j && j.length>0){ dLat=parseFloat(j[0].lat); dLng=parseFloat(j[0].lon); }
-  }catch(e){}
-  if(!dLat || !dLng){
-    dLat=cliente.lat||p.lat||21.1550;
-    dLng=cliente.lng||p.lng||-100.9340;
+  // Si ya tenemos lat/lng del cliente, úsalos. Si no, geocodifica el texto.
+  if(cliente.lat && cliente.lng){ dLat = parseFloat(cliente.lat); dLng = parseFloat(cliente.lng); }
+  else if(p.lat && p.lng){ dLat = parseFloat(p.lat); dLng = parseFloat(p.lng); }
+  else if(destinoTexto){
+    try{
+      let r=await fetch('https://nominatim.openstreetmap.org/search?format=json&q='+encodeURIComponent(destinoTexto+', Dolores Hidalgo, Guanajuato')+'&limit=1');
+      let j=await r.json();
+      if(j && j.length>0){ dLat=parseFloat(j[0].lat); dLng=parseFloat(j[0].lon); }
+    }catch(e){}
   }
+  if(!dLat || !dLng){ dLat=21.1550; dLng=-100.9340; }
   console.log('ENTREGA COORDS:', dLat, dLng);
-  abrirRutaGoogle('Ruta de entrega - Moto', destinoTexto, dLat, dLng, destinoTexto);
+  // Guarda la ubicación del repartidor en ese pedido para que quede unificada
+  if(repartidorUbicacion){
+    try{ await dbRepartidor.ref('pedidos_en_camino/' + id + '/repartidorUbicacion').set(repartidorUbicacion); }catch(e){}
+  }
+  abrirRutaGoogle('Ruta de entrega - Moto', destinoTexto || 'Dirección de entrega', dLat, dLng, destinoTexto);
 }
 function mostrarConfirm(tipo, onConfirm){
   const overlay=document.getElementById('overlayConfirm');
@@ -352,7 +421,7 @@ window.confirmarCancelacionConMotivo=async function(){
   cache=cache.filter(x=>x.firebaseId!==id); expandidos.delete(id); nuevos.delete(id); render();
   let ip = ipCliente || pedido.ip || 'sin-ip';
   try{ ip = await obtenerIP() || ip; }catch(e){}
-  let dataHistorial={firebaseId: id,numero: pedido.numero||'',correlativo: pedido.correlativo||0,total: pedido.total||0,productos: pedido.productos||{},cliente: pedido.cliente||{},direccion: pedido.direccion||pedido.cliente?.direccion||'',estado:'cancelado',motivoCancelacion: motivoFinal,fechaCancelacion: Date.now(),timestamp: Date.now(),ipCliente: ip,telefono: pedido.cliente?.telefono || pedido.telefono || '',nombreCliente: pedido.cliente?.nombre || '',repartidor: localStorage.getItem('santillos_rep_user')||'repa',bloqueado:false};
+  let dataHistorial={firebaseId: id,numero: pedido.numero||'',correlativo: pedido.correlativo||0,total: pedido.total||0,productos: pedido.productos||{},cliente: pedido.cliente||{},direccion: extraerDireccionEntrega(pedido)||pedido.direccion||pedido.cliente?.direccion||'',estado:'cancelado',motivoCancelacion: motivoFinal,fechaCancelacion: Date.now(),timestamp: Date.now(),ipCliente: ip,telefono: pedido.cliente?.telefono || pedido.telefono || '',nombreCliente: pedido.cliente?.nombre || '',repartidor: localStorage.getItem('santillos_rep_user')||'repa',bloqueado:false};
   try{
     await dbHistorial.ref('historial_cancelados/'+id).set(dataHistorial);
     await dbHistorial.ref('historial_general/'+id).set({...dataHistorial, tipo:'cancelado'});
@@ -387,17 +456,13 @@ function render(){
     const cliente = p.cliente || {};
     const nombre = cliente.nombre || p.nombre || 'Cliente';
     const tel = cliente.telefono || p.telefono || '';
-    const dirGPS = p.direccionOriginal || cliente.direccionOriginal || cliente.direccion || p.direccion || '';
-    const dirCorregida = p.direccionCorregida || cliente.direccionCorregida || '';
-    // CORREGIDO - Dirección fija: la corregida manda, si no hay, la original. Ya no se mezclan.
-    const dirEntrega = limpiarDireccionMapa(dirCorregida || dirGPS);
-    const dirMostrar = dirEntrega || 'Sin dirección - Revisar con cliente';
-    // Mapa mini: si hay texto usa texto, si no usa coordenadas para que sí aparezca
+    // CORREGIDO - Misma dirección en izquierda y en mapa, la que ya tenemos del cliente
+    const dirEntrega = extraerDireccionEntrega(p);
+    const dirMostrar = dirEntrega || (cliente.referencia ? limpiarDireccionMapa(cliente.referencia) : 'Sin dirección - Revisar con cliente');
     const latEntrega = cliente.lat || p.lat || '';
     const lngEntrega = cliente.lng || p.lng || '';
     const mapaSrc = dirEntrega ? 'https://www.google.com/maps?q='+encodeURIComponent(dirEntrega+', Dolores Hidalgo')+'&z=15&output=embed' : (latEntrega ? 'https://www.google.com/maps?q='+latEntrega+','+lngEntrega+'&z=15&output=embed' : 'https://www.google.com/maps?q=Dolores+Hidalgo&z=13&output=embed');
     const productos = p.productos ? (Array.isArray(p.productos)?p.productos:Object.values(p.productos)) : [];
-    // CORREGIDO - Desde que le llega al repartidor, desde cero
     const hace = timeAgo(getTiempoLlegada(p));
     const esNuevo = nuevos.has(p.firebaseId);
     const subtotal = p.subtotal || 0;
@@ -417,7 +482,7 @@ window.cambiarEstado=function(id, estado){
       cache=cache.filter(x=>x.firebaseId!==id); expandidos.delete(id); render();
       let ip = ipCliente;
       try{ ip = await obtenerIP() || ip; }catch(e){}
-      let dataHistorial={firebaseId: id,numero: pedido.numero||`ST-${pedido.correlativo||0}`,correlativo: pedido.correlativo||0,total: pedido.total||0,productos: pedido.productos||{},cliente: pedido.cliente||{},direccion: pedido.direccion||pedido.cliente?.direccion||'',estado:'entregado',fechaEntrega: Date.now(),timestamp: Date.now(),ipCliente: ip,telefono: pedido.cliente?.telefono||pedido.telefono||'',nombreCliente: pedido.cliente?.nombre||'',repartidor: localStorage.getItem('santillos_rep_user')||'repa'};
+      let dataHistorial={firebaseId: id,numero: pedido.numero||`ST-${pedido.correlativo||0}`,correlativo: pedido.correlativo||0,total: pedido.total||0,productos: pedido.productos||{},cliente: pedido.cliente||{},direccion: extraerDireccionEntrega(pedido)||pedido.direccion||pedido.cliente?.direccion||'',estado:'entregado',fechaEntrega: Date.now(),timestamp: Date.now(),ipCliente: ip,telefono: pedido.cliente?.telefono||pedido.telefono||'',nombreCliente: pedido.cliente?.nombre||'',repartidor: localStorage.getItem('santillos_rep_user')||'repa'};
       try{
         await dbHistorial.ref('historial_entregados/'+id).set(dataHistorial);
         await dbHistorial.ref('historial_general/'+id).set({...dataHistorial, tipo:'entregado'});

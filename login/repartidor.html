@@ -340,27 +340,54 @@ function limpiarDireccionMapa(dir){ return (dir||'').replace(/, México.*$/,'').
 function direccionAString(v){
   if(!v) return '';
   if(typeof v === 'string') return v.trim();
-  if(typeof v === 'object'){ let partes = [v.calle, v.numero, v.num, v.colonia, v.barrio, v.referencia, v.direccion, v.address, v.ciudad, v.cp, v.calleNumero, v.direccionCompleta].filter(Boolean); if(partes.length) return partes.join(' ').trim(); return ''; }
+  if(typeof v === 'object'){
+    let partes = [];
+    if(v.calle) partes.push(v.calle);
+    if(v.numero) partes.push(v.numero);
+    if(v.num) partes.push(v.num);
+    if(v.numeroExterior) partes.push(v.numeroExterior);
+    if(v.colonia) partes.push(v.colonia);
+    if(v.barrio) partes.push(v.barrio);
+    if(v.ciudad) partes.push(v.ciudad);
+    if(v.cp) partes.push(v.cp);
+    if(v.direccion) partes.push(v.direccion);
+    if(v.address) partes.push(v.address);
+    if(v.direccionCompleta) partes.push(v.direccionCompleta);
+    if(partes.length) return partes.join(' ').trim();
+    return '';
+  }
   return String(v).trim();
 }
-// DIRECCIÓN REAL - Busca en TODOS los campos, no solo en unos
+// DIRECCIÓN REAL - Arma calle + número + colonia, y busca en todos los campos
+function componerDireccion(obj){
+  if(!obj || typeof obj !== 'object') return '';
+  let calle = obj.calle || obj.street || obj.nombreCalle || '';
+  let num = obj.numero || obj.num || obj.numeroExterior || obj.noExterior || obj.no || '';
+  let colonia = obj.colonia || obj.barrio || obj.col || '';
+  let ciudad = obj.ciudad || obj.municipio || '';
+  let partes = [];
+  if(calle && num) partes.push(calle + ' ' + num);
+  else if(calle) partes.push(calle);
+  else if(num) partes.push(num);
+  if(colonia) partes.push(colonia);
+  if(ciudad) partes.push(ciudad);
+  return partes.join(', ');
+}
 function buscarDireccionEnObjeto(obj, profundidad){
   if(!obj || profundidad>3) return '';
   if(typeof obj === 'string') return obj;
   if(typeof obj !== 'object') return '';
-  // 1. Campos directos con nombre de dirección
-  let clavesDir = ['direccionEntrega','direccion','direccionCompleta','direccionCorregida','domicilio','address','ubicacion','calle'];
+  let clavesDir = ['direccionEntrega','direccionCliente','direccion','direccionCompleta','direccionCorregida','domicilio','address','ubicacionEntrega','ubicacion','entregaDireccion'];
   for(let k of clavesDir){
-    if(obj[k]){ let s = direccionAString(obj[k]); if(s && s.length>3) return limpiarDireccionMapa(s); }
+    if(obj[k]){
+      if(typeof obj[k] === 'object'){ let c = componerDireccion(obj[k]); if(c) return limpiarDireccionMapa(c); }
+      let s = direccionAString(obj[k]); if(s && s.length>3) return limpiarDireccionMapa(s);
+    }
   }
-  // 2. Calle + número separados, ej: Sinaloa + 59
-  let calle = obj.calle || obj.street || '';
-  let num = obj.numero || obj.num || obj.numeroExterior || obj.no || '';
-  if(calle && num) return limpiarDireccionMapa(calle + ' ' + num);
-  if(calle) return limpiarDireccionMapa(calle);
-  // 3. Recorre todo el objeto buscando un texto que parezca dirección (letras + número)
+  let comp = componerDireccion(obj);
+  if(comp && comp.length>3) return limpiarDireccionMapa(comp);
   for(let k of Object.keys(obj)){
-    if(['telefono','phone','nombre','total','id','firebaseId','estado','timestamp'].indexOf(k)!==-1) continue;
+    if(['telefono','phone','nombre','total','id','firebaseId','estado','timestamp','productos','cliente'].indexOf(k)!==-1) continue;
     let v = obj[k];
     if(typeof v === 'object' && v!==null){
       let s = buscarDireccionEnObjeto(v, (profundidad||0)+1);
@@ -375,15 +402,15 @@ function buscarDireccionEnObjeto(obj, profundidad){
 }
 function extraerDireccionEntrega(p){
   const cliente = p.cliente || {};
-  let d = buscarDireccionEnObjeto(p, 0);
-  if(d) return d;
-  d = buscarDireccionEnObjeto(cliente, 0);
-  if(d) return d;
+  let d = '';
+  d = buscarDireccionEnObjeto(cliente, 0); if(d) return d;
+  d = buscarDireccionEnObjeto(p, 0); if(d) return d;
+  if(cliente.direccion) return limpiarDireccionMapa(direccionAString(cliente.direccion));
+  if(p.direccion) return limpiarDireccionMapa(direccionAString(p.direccion));
   return '';
 }
 function extraerReferencia(p){ const cliente = p.cliente || {}; let ref = direccionAString(cliente.referencia || p.referencia || ''); let dir = extraerDireccionEntrega(p); if(ref && dir && dir.toLowerCase().includes(ref.toLowerCase())) return ''; return ref; }
 function textoDireccionEntrega(p){ return extraerDireccionEntrega(p); }
-// BOTÓN MAPA -> DIRECTO A GOOGLE MAPS, ruta repartidor -> cliente
 window.abrirGoogleMapsCliente=function(id){
   const p = cache.find(x=>x.firebaseId===id); if(!p) return;
   const cliente = p.cliente || {};
@@ -538,13 +565,29 @@ window.cerrarMapa=function(){
   if(watchId){ navigator.geolocation.clearWatch(watchId); watchId=null; }
   destinoActual=null;
 }
+// ESTADO PARA EL CLIENTE - Aceptar e Ir a recoger = Preparando, Lo tengo = En camino
 window.aceptarPedido=function(id){
   if(!repartidorUbicacion) pedirUbicacionRepartidor();
   setFlujo(id, 'aceptado');
-  try{ dbRepartidor.ref('pedidos_en_camino/'+id).update({estado:'aceptado', estadoRepartidor:'aceptado', aceptadoEn: Date.now()}); }catch(e){}
+  try{
+    dbRepartidor.ref('pedidos_en_camino/'+id).update({estado:'aceptado', estadoRepartidor:'aceptado', aceptadoEn: Date.now()});
+    dbPedidos.ref('pedidos/'+id).update({estado:'preparando', estadoCliente:'preparando', estadoRepartidor:'aceptado'});
+  }catch(e){}
 }
-window.irARecoger=function(id){ setFlujo(id, 'recogiendo'); }
-window.marcarLoTengo=function(id){ setFlujo(id, 'lotengo'); }
+window.irARecoger=function(id){
+  setFlujo(id, 'recogiendo');
+  try{
+    dbRepartidor.ref('pedidos_en_camino/'+id).update({estado:'recogiendo', estadoRepartidor:'recogiendo'});
+    dbPedidos.ref('pedidos/'+id).update({estado:'preparando', estadoCliente:'preparando', estadoRepartidor:'recogiendo'});
+  }catch(e){}
+}
+window.marcarLoTengo=function(id){
+  setFlujo(id, 'lotengo');
+  try{
+    dbRepartidor.ref('pedidos_en_camino/'+id).update({estado:'en_camino', estadoRepartidor:'en_camino', loTengoEn: Date.now()});
+    dbPedidos.ref('pedidos/'+id).update({estado:'en_camino', estadoCliente:'en_camino', estadoRepartidor:'en_camino'});
+  }catch(e){}
+}
 window.irAEntregar=function(id){
   setFlujo(id, 'entregando');
   abrirGoogleMapsCliente(id);
@@ -552,7 +595,7 @@ window.irAEntregar=function(id){
 }
 window.iniciarRecorrido=function(id){ aceptarPedido(id); }
 window.marcarLlegue=function(id){ setFlujo(id, 'aceptado'); }
-window.marcarEnCamino=function(id){ irAEntregar(id); }
+window.marcarEnCamino=function(id){ marcarLoTengo(id); }
 function mostrarConfirm(tipo, onConfirm){
   const overlay=document.getElementById('overlayConfirm');
   const card=document.getElementById('cardConfirm');
@@ -668,7 +711,7 @@ function render(){
             <h4><i class="fa-solid fa-utensils"></i> Detalles del pedido</h4>
             ${htmlProductos}
             <div class="detalle-row"><span>Envío</span><span>${envio===0?'GRATIS':'$'+envio}</span></div>
-            <div class="detalle-total"><span>Total a recoger</span><span>$${total}</span></div>
+            <div class="detalle-total"><span>Total a cobrar</span><span>$${total} MXN</span></div>
           </div>
         </div>
         <div class="actions-bottom">
@@ -703,7 +746,7 @@ window.cambiarEstado=function(id, estado){
         mostrarToast('entregado');
       }catch(e){ console.error(e); cache=cacheBackup; render(); alert('Error guardando en historial: '+e.message); }
     }else if(estado==='en_camino'){
-      irAEntregar(id);
+      marcarLoTengo(id);
     }
   });
 }

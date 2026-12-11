@@ -67,7 +67,9 @@ body{background:#f7f3f6;color:#222;min-height:100vh;display:flex}
 .detalle-row{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #f0e6ec;font-size:12px}
 .detalle-row:last-child{border-bottom:none}
 .detalle-total{display:flex;justify-content:space-between;padding-top:10px;margin-top:6px;border-top:1.5px solid #e5e5e5;font-weight:800;font-size:13px}
-.actions-bottom{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:4px}
+.actions-bottom{display:flex;gap:5px;margin-top:4px;flex-wrap:nowrap}
+.actions-bottom .btn{flex:1;min-width:0;padding:9px 3px;font-size:10px;white-space:nowrap}
+.actions-bottom .btn i{font-size:11px}
 .btn{border:none;border-radius:12px;padding:12px 6px;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center;gap:5px;cursor:pointer;line-height:1.1;text-align:center}
 .btn i{font-size:14px}
 .btn-green{background:#22c55e;color:#fff}
@@ -135,7 +137,7 @@ body{background:#f7f3f6;color:#222;min-height:100vh;display:flex}
 @media(max-width:900px){
 .sidebar{transform:translateX(-100%)}.sidebar.open{transform:translateX(0)}.main{margin-left:0}.btn-menu{display:flex;align-items:center;justify-content:center}
 .pedido-grid{grid-template-columns:1fr}
-.actions-bottom{grid-template-columns:1fr 1fr}
+.actions-bottom .btn{font-size:9.5px;padding:9px 2px}
 }
 </style>
 </head>
@@ -326,7 +328,6 @@ function actualizarTiemposVivos(){
     if(ts) el.innerText = '⏱ ' + textoTiempoVivo(ts);
   });
 }
-// TELÉFONO TAPADO - Solo últimos 2 dígitos visibles
 function telefonoTapado(tel){
   let limpio = (tel||'').toString().replace(/\D/g,'');
   if(!limpio) return 'Sin teléfono';
@@ -339,17 +340,63 @@ function limpiarDireccionMapa(dir){ return (dir||'').replace(/, México.*$/,'').
 function direccionAString(v){
   if(!v) return '';
   if(typeof v === 'string') return v.trim();
-  if(typeof v === 'object'){ let partes = [v.calle, v.numero, v.num, v.colonia, v.barrio, v.referencia, v.direccion, v.address, v.ciudad, v.cp].filter(Boolean); if(partes.length) return partes.join(' ').trim(); return ''; }
+  if(typeof v === 'object'){ let partes = [v.calle, v.numero, v.num, v.colonia, v.barrio, v.referencia, v.direccion, v.address, v.ciudad, v.cp, v.calleNumero, v.direccionCompleta].filter(Boolean); if(partes.length) return partes.join(' ').trim(); return ''; }
   return String(v).trim();
+}
+// DIRECCIÓN REAL - Busca en TODOS los campos, no solo en unos
+function buscarDireccionEnObjeto(obj, profundidad){
+  if(!obj || profundidad>3) return '';
+  if(typeof obj === 'string') return obj;
+  if(typeof obj !== 'object') return '';
+  // 1. Campos directos con nombre de dirección
+  let clavesDir = ['direccionEntrega','direccion','direccionCompleta','direccionCorregida','domicilio','address','ubicacion','calle'];
+  for(let k of clavesDir){
+    if(obj[k]){ let s = direccionAString(obj[k]); if(s && s.length>3) return limpiarDireccionMapa(s); }
+  }
+  // 2. Calle + número separados, ej: Sinaloa + 59
+  let calle = obj.calle || obj.street || '';
+  let num = obj.numero || obj.num || obj.numeroExterior || obj.no || '';
+  if(calle && num) return limpiarDireccionMapa(calle + ' ' + num);
+  if(calle) return limpiarDireccionMapa(calle);
+  // 3. Recorre todo el objeto buscando un texto que parezca dirección (letras + número)
+  for(let k of Object.keys(obj)){
+    if(['telefono','phone','nombre','total','id','firebaseId','estado','timestamp'].indexOf(k)!==-1) continue;
+    let v = obj[k];
+    if(typeof v === 'object' && v!==null){
+      let s = buscarDireccionEnObjeto(v, (profundidad||0)+1);
+      if(s && /[a-zA-Z]/.test(s) && /\d/.test(s) && s.length>5) return limpiarDireccionMapa(s);
+    }
+    if(typeof v === 'string' && v.length>5 && /[a-zA-Z]/.test(v) && /\d/.test(v)){
+      let bajo = v.toLowerCase();
+      if(bajo.indexOf('http')===-1 && bajo.indexOf('@')===-1) return limpiarDireccionMapa(v);
+    }
+  }
+  return '';
 }
 function extraerDireccionEntrega(p){
   const cliente = p.cliente || {};
-  let candidatos = [ p.direccionCorregida, cliente.direccionCorregida, p.direccionEntrega, cliente.direccionEntrega, p.direccion, cliente.direccion, p.direccionOriginal, cliente.direccionOriginal, p.address, cliente.address, cliente.direccionCompleta, p.direccionCompleta ];
-  for(let c of candidatos){ let s = direccionAString(c); if(s && s.length > 3) return limpiarDireccionMapa(s); }
+  let d = buscarDireccionEnObjeto(p, 0);
+  if(d) return d;
+  d = buscarDireccionEnObjeto(cliente, 0);
+  if(d) return d;
   return '';
 }
 function extraerReferencia(p){ const cliente = p.cliente || {}; let ref = direccionAString(cliente.referencia || p.referencia || ''); let dir = extraerDireccionEntrega(p); if(ref && dir && dir.toLowerCase().includes(ref.toLowerCase())) return ''; return ref; }
 function textoDireccionEntrega(p){ return extraerDireccionEntrega(p); }
+// BOTÓN MAPA -> DIRECTO A GOOGLE MAPS, ruta repartidor -> cliente
+window.abrirGoogleMapsCliente=function(id){
+  const p = cache.find(x=>x.firebaseId===id); if(!p) return;
+  const cliente = p.cliente || {};
+  const dir = textoDireccionEntrega(p);
+  let dest = '';
+  if(cliente.lat && cliente.lng) dest = cliente.lat + ',' + cliente.lng;
+  else if(p.lat && p.lng) dest = p.lat + ',' + p.lng;
+  else if(dir) dest = encodeURIComponent(dir + ', Dolores Hidalgo, Guanajuato, México');
+  else dest = encodeURIComponent('Dolores Hidalgo, Guanajuato');
+  let origen = '';
+  if(repartidorUbicacion && repartidorUbicacion.lat) origen = '&origin=' + repartidorUbicacion.lat + ',' + repartidorUbicacion.lng;
+  window.open('https://www.google.com/maps/dir/?api=1' + origen + '&destination=' + dest + '&travelmode=driving&dir_action=navigate', '_blank');
+}
 let mapaRuta = null; let dirServiceRuta = null; let dirRenderRuta = null; let markerClienteRuta = null; let markerRepaRuta = null;
 function cargarGoogleMapsJS(){
   return new Promise((resolve)=>{
@@ -500,7 +547,7 @@ window.irARecoger=function(id){ setFlujo(id, 'recogiendo'); }
 window.marcarLoTengo=function(id){ setFlujo(id, 'lotengo'); }
 window.irAEntregar=function(id){
   setFlujo(id, 'entregando');
-  abrirMapaACliente(id);
+  abrirGoogleMapsCliente(id);
   try{ dbRepartidor.ref('pedidos_en_camino/'+id).update({estado:'en_camino', estadoRepartidor:'en_camino', actualizadoEn: Date.now()}); dbPedidos.ref('pedidos/'+id).update({estado:'en_camino', estadoCliente:'en_camino', estadoRepartidor:'en_camino'}); }catch(e){}
 }
 window.iniciarRecorrido=function(id){ aceptarPedido(id); }
@@ -600,7 +647,6 @@ function render(){
     let subtotal = p.subtotal || productos.reduce((s,pr)=> s + Number(pr.precio||0)*Number(pr.cant||pr.cantidad||1), 0);
     let envio = Number(p.envio||0);
     let total = p.total || (subtotal + envio);
-    // Estado para marcar botón activo
     let orden = ['inicial','aceptado','recogiendo','lotengo','entregando'];
     let idxActual = orden.indexOf(flujo); if(idxActual===-1) idxActual=0;
     function claseBtn(paso){
@@ -616,7 +662,7 @@ function render(){
           <div class="pedido-col">
             <h4><i class="fa-solid fa-user"></i> Detalle del cliente</h4>
             <div class="client-box"><div class="client-icon"><i class="fa-solid fa-user"></i></div><div class="client-info"><b>${nombre}</b><span><i class="fa-solid fa-phone"></i> ${telTapado}</span></div><button class="btn-call" onclick="window.open('tel:${tel}')"><i class="fa-solid fa-phone"></i></button></div>
-            <div class="addr-box"><i class="fa-solid fa-location-dot addr-icon"></i><div class="addr-text"><span class="addr-label">Dirección de entrega</span><p>${dirMostrar}</p>${refEntrega?`<p class="ref">Referencia: ${refEntrega}</p>`:''}</div><button class="btn-mapa" title="Ver mapa - Ruta al cliente" onclick="abrirMapaACliente('${p.firebaseId}')"><i class="fa-solid fa-map-location-dot"></i></button></div>
+            <div class="addr-box"><i class="fa-solid fa-location-dot addr-icon"></i><div class="addr-text"><span class="addr-label">Dirección de entrega</span><p>${dirMostrar}</p>${refEntrega?`<p class="ref">Referencia: ${refEntrega}</p>`:''}</div><button class="btn-mapa" title="Abrir en Google Maps" onclick="abrirGoogleMapsCliente('${p.firebaseId}')"><i class="fa-solid fa-map-location-dot"></i></button></div>
           </div>
           <div class="pedido-col">
             <h4><i class="fa-solid fa-utensils"></i> Detalles del pedido</h4>
@@ -626,12 +672,12 @@ function render(){
           </div>
         </div>
         <div class="actions-bottom">
-          <button class="btn btn-green ${flujo==='inicial'?'btn-activo':claseBtn('aceptado')}" onclick="aceptarPedido('${p.firebaseId}')"><i class="fa-solid fa-check"></i> Aceptar</button>
-          <button class="btn btn-yellow ${claseBtn('recogiendo')}" onclick="irARecoger('${p.firebaseId}')"><i class="fa-solid fa-motorcycle"></i> Ir a recoger</button>
-          <button class="btn btn-green ${claseBtn('lotengo')}" onclick="marcarLoTengo('${p.firebaseId}')"><i class="fa-solid fa-hand"></i> Lo tengo</button>
-          <button class="btn btn-yellow ${claseBtn('entregando')}" onclick="irAEntregar('${p.firebaseId}')"><i class="fa-solid fa-motorcycle"></i> Ir a entregar</button>
-          <button class="btn btn-green" onclick="cambiarEstado('${p.firebaseId}','entregado')"><i class="fa-solid fa-check-double"></i> Entregado</button>
-          <button class="btn btn-red" onclick="abrirMotivos('${p.firebaseId}')"><i class="fa-solid fa-ban"></i> Cancelar</button>
+          <button class="btn btn-green ${flujo==='inicial'?'btn-activo':claseBtn('aceptado')}" onclick="aceptarPedido('${p.firebaseId}')">Aceptar</button>
+          <button class="btn btn-yellow ${claseBtn('recogiendo')}" onclick="irARecoger('${p.firebaseId}')">Ir a recoger</button>
+          <button class="btn btn-green ${claseBtn('lotengo')}" onclick="marcarLoTengo('${p.firebaseId}')">Lo tengo</button>
+          <button class="btn btn-yellow ${claseBtn('entregando')}" onclick="irAEntregar('${p.firebaseId}')">Ir a entregar</button>
+          <button class="btn btn-green" onclick="cambiarEstado('${p.firebaseId}','entregado')">Entregado</button>
+          <button class="btn btn-red" onclick="abrirMotivos('${p.firebaseId}')">Cancelar</button>
         </div>
       </div>
     </div>`;

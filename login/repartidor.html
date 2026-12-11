@@ -46,6 +46,7 @@ body{background:#f7f3f6;color:#222;min-height:100vh;display:flex}
 .card-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px}
 .pedido-badge{background:#5c0f2a;color:#fff;border-radius:30px;padding:6px 12px;font-weight:700;font-size:12px}
 .meta-head{display:flex;align-items:center;gap:8px;color:#5c0f2a;font-size:11px;font-weight:600}
+.tiempo-vivo{background:#fef3c7;color:#92400e;border-radius:20px;padding:5px 10px;font-size:11px;font-weight:800;white-space:nowrap}
 .card-body{display:flex;flex-direction:column;gap:12px}
 .client-box{background:#faf6f8;border-radius:14px;padding:8px 10px;display:flex;align-items:center;gap:10px}
 .client-icon{width:40px;height:40px;background:#5c0f2a;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-size:16px;flex-shrink:0}
@@ -60,18 +61,27 @@ body{background:#f7f3f6;color:#222;min-height:100vh;display:flex}
 .addr-text p{font-size:12px;color:#111;line-height:1.4;font-weight:600}
 .addr-text p.ref{font-size:11px;color:#666;font-weight:600;margin-top:4px}
 .addr-label{font-size:9px;color:#5c0f2a;font-weight:800;letter-spacing:.5px;text-transform:uppercase}
-.mapa-mini{width:100%;height:200px;border:0;border-radius:14px;background:#eee;overflow:hidden;cursor:pointer}
+.mapa-wrap{position:relative;width:100%;border-radius:14px;overflow:hidden;background:#eee}
+.mapa-mini{width:100%;height:220px;border:0;background:#eee;overflow:hidden;cursor:pointer}
 .mapa-mini iframe{width:100%;height:100%;border:0;pointer-events:none}
+.mapa-acciones{position:absolute;left:8px;right:8px;bottom:8px;display:flex;gap:6px;z-index:5}
+.mapa-acciones .btn{flex:1;box-shadow:0 4px 12px rgba(0,0,0,0.25)}
+.btn-accion-activo{outline:3px solid #fff;opacity:1!important}
+.btn-accion-pendiente{opacity:0.55}
 .btn-iniciar{margin-top:10px;width:100%;background:#22c55e;color:#fff;border:none;padding:14px;border-radius:12px;font-weight:800;font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;box-shadow:0 3px 10px rgba(34,197,94,0.3)}
 .btn-llegue{width:100%;background:#ffc300;color:#111;border:none;padding:14px;border-radius:12px;font-weight:800;font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px}
 .btn-lotengo{width:100%;background:#22c55e;color:#fff;border:none;padding:14px;border-radius:12px;font-weight:800;font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px}
 .btn-encamino{width:100%;background:#ffc300;color:#111;border:none;padding:14px;border-radius:12px;font-weight:800;font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px}
 .actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.actions-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
+.actions-4{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .btn{border:none;border-radius:12px;padding:12px 6px;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center;gap:5px;cursor:pointer;line-height:1.1;text-align:center}
 .btn i{font-size:14px}
 .btn-green{background:#22c55e;color:#fff}
 .btn-vino{background:#5c0f2a;color:#fff}
 .btn-outline{background:#fff;border:1.5px solid #5c0f2a;color:#5c0f2a}
+.btn-red{background:#ef4444;color:#fff}
+.btn-yellow{background:#ffc300;color:#111}
 .empty{background:#fff;border-radius:18px;padding:30px 18px;text-align:center;color:#999;font-size:12px}
 .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.5);backdrop-filter:blur(4px);z-index:9999;display:none;align-items:center;justify-content:center;padding:14px}
 .modal-overlay.show{display:flex}
@@ -128,7 +138,9 @@ body{background:#f7f3f6;color:#222;min-height:100vh;display:flex}
 .overlay-ubi.show{display:flex}
 @media(max-width:900px){
 .sidebar{transform:translateX(-100%)}.sidebar.open{transform:translateX(0)}.main{margin-left:0}.btn-menu{display:flex;align-items:center;justify-content:center}
+.mapa-mini{height:240px}
 }
+@media(min-width:901px){ .mapa-mini{height:280px} }
 </style>
 </head>
 <body>
@@ -190,6 +202,8 @@ body{background:#f7f3f6;color:#222;min-height:100vh;display:flex}
   <div class="confirm-card" style="max-width:360px;text-align:left">
     <div style="text-align:center"><div class="confirm-icon vino"><i class="fa-solid fa-ban"></i></div><h3>¿Por qué se cancela?</h3><p>Selecciona motivo para guardar en historial</p></div>
     <div class="motivo-list" id="listaMotivos">
+      <button class="motivo-btn" data-motivo="Estoy ocupado"><i class="fa-solid fa-clock"></i> Estoy ocupado</button>
+      <button class="motivo-btn" data-motivo="Moto averiada"><i class="fa-solid fa-screwdriver-wrench"></i> Moto averiada</button>
       <button class="motivo-btn" data-motivo="Cliente no salió"><i class="fa-solid fa-person-walking"></i> Cliente no salió</button>
       <button class="motivo-btn" data-motivo="No respondió / Tel apagado"><i class="fa-solid fa-phone-slash"></i> No respondió</button>
       <button class="motivo-btn" data-motivo="Dirección incorrecta"><i class="fa-solid fa-location-dot"></i> Dirección incorrecta</button>
@@ -227,11 +241,18 @@ let llegadaRepartidor={};
 try{ llegadaRepartidor = JSON.parse(localStorage.getItem('santillos_llegada_repa')||'{}'); }catch(e){ llegadaRepartidor={}; }
 function guardarLlegada(){ try{ localStorage.setItem('santillos_llegada_repa', JSON.stringify(llegadaRepartidor)); }catch(e){} }
 function getTiempoLlegada(p){ return p.llegadaRepartidor || p.asignadoEn || p.llegadaRepa || llegadaRepartidor[p.firebaseId] || p.listoEn || p.timestamp || p.creadoEn || Date.now(); }
-// FLUJO POR PEDIDO - inicial -> recogiendo -> llego -> lotengo -> encamino
+// FLUJO POR PEDIDO - inicial -> aceptado -> recogiendo -> lotengo -> entregando -> entregado
 let flujoPorPedido = {};
 try{ flujoPorPedido = JSON.parse(localStorage.getItem('santillos_flujo_repa')||'{}'); }catch(e){ flujoPorPedido={}; }
 function guardarFlujo(){ try{ localStorage.setItem('santillos_flujo_repa', JSON.stringify(flujoPorPedido)); }catch(e){} }
-function getFlujo(id){ return flujoPorPedido[id] || 'inicial'; }
+function getFlujo(id){
+  let f = flujoPorPedido[id] || 'inicial';
+  // Compatibilidad con flujo viejo
+  if(f==='recogiendo' && !flujoPorPedido[id+'_aceptado']) return f;
+  if(f==='llego') return 'aceptado';
+  if(f==='encamino') return 'entregando';
+  return f;
+}
 function setFlujo(id, nuevo){ flujoPorPedido[id]=nuevo; guardarFlujo(); render(); }
 let pedidoEnMapaActual = null;
 let repartidorUbicacion = null;
@@ -285,9 +306,25 @@ function init(){
   });
 }
 init();
+setInterval(()=>{ actualizarTiemposVivos(); }, 1000);
 setInterval(()=>{ if(cache.length) render(); }, 30000);
 let ctx=null; function sonar(){ try{ if(!ctx) ctx=new (window.AudioContext||window.webkitAudioContext)(); const t=ctx.currentTime; [0,0.3].forEach((d,i)=>{ const o=ctx.createOscillator(); const g=ctx.createGain(); o.frequency.setValueAtTime(i?1200:900, t+d); o.frequency.exponentialRampToValueAtTime(i?900:700, t+d+0.3); g.gain.setValueAtTime(0,t+d); g.gain.linearRampToValueAtTime(0.9,t+d+0.02); g.gain.exponentialRampToValueAtTime(0.01,t+d+0.5); o.connect(g); g.connect(ctx.destination); o.start(t+d); o.stop(t+d+0.6); }); if(navigator.vibrate) navigator.vibrate([200,100,200]); }catch(e){} }
 function timeAgo(ts){ if(!ts) return 'Ahora'; let diff=Math.floor((Date.now()-ts)/60000); if(diff<1) return 'Ahora'; if(diff<60) return `Hace ${diff} min`; return `Hace ${Math.floor(diff/60)} h`; }
+// TIEMPO EN VIVO - Hace X min Y seg, cronometrando cada segundo
+function textoTiempoVivo(ts){
+  if(!ts) return 'Hace 0 seg';
+  let segTot = Math.floor((Date.now()-ts)/1000); if(segTot<0) segTot=0;
+  let h = Math.floor(segTot/3600), m = Math.floor((segTot%3600)/60), s = segTot%60;
+  if(h>0) return `Hace ${h} h ${m} min ${s} seg`;
+  if(m>0) return `Hace ${m} min ${s} seg`;
+  return `Hace ${s} seg`;
+}
+function actualizarTiemposVivos(){
+  document.querySelectorAll('.tiempo-vivo').forEach(el=>{
+    let ts = parseInt(el.dataset.ts||'0',10);
+    if(ts) el.innerText = '⏱ ' + textoTiempoVivo(ts);
+  });
+}
 function limpiarDireccionMapa(dir){ return (dir||'').replace(/, México.*$/,'').trim(); }
 function direccionAString(v){
   if(!v) return '';
@@ -336,16 +373,13 @@ async function dibujarRutaMapa(origen, destino){
     if(markerRepaRuta) markerRepaRuta.setPosition({ lat: nLat, lng: nLng });
   }, null, { enableHighAccuracy: true, maximumAge: 3000 });
 }
-// Abrir mapa grande al darle clic al mapa chiquito
 function abrirMapaGrande(id){
   const p = cache.find(x=>x.firebaseId===id); if(!p) return;
   pedidoEnMapaActual = id;
   let flujo = getFlujo(id);
-  if(flujo === 'encamino'){
-    // Mapa a cliente
+  if(flujo === 'entregando' || flujo === 'lotengo'){
     abrirMapaACliente(id);
   } else {
-    // Mapa a restaurante
     abrirMapaARestaurante(id);
   }
 }
@@ -391,7 +425,7 @@ async function abrirMapaACliente(id){
 function marcarLlegueDesdeMapa(){
   if(!pedidoEnMapaActual) return;
   cerrarMapa();
-  setFlujo(pedidoEnMapaActual, 'llego');
+  setFlujo(pedidoEnMapaActual, 'aceptado');
 }
 window.cerrarMapa=function(){
   document.getElementById('modalMapa').classList.remove('show');
@@ -401,21 +435,27 @@ window.cerrarMapa=function(){
   if(watchId){ navigator.geolocation.clearWatch(watchId); watchId=null; }
   destinoActual=null;
 }
-// PASO 1 - Iniciar recorrido: Repartidor -> Restaurante
-window.iniciarRecorrido=function(id){
+// NUEVO FLUJO
+window.aceptarPedido=function(id){
+  if(!repartidorUbicacion) pedirUbicacionRepartidor();
+  setFlujo(id, 'aceptado');
+  try{ dbRepartidor.ref('pedidos_en_camino/'+id).update({estado:'aceptado', estadoRepartidor:'aceptado', aceptadoEn: Date.now()}); }catch(e){}
+  abrirMapaARestaurante(id);
+}
+window.irARecoger=function(id){
   setFlujo(id, 'recogiendo');
   abrirMapaARestaurante(id);
 }
-// PASO 2 - Llegué: se quita el mapa, aparece Lo tengo
-window.marcarLlegue=function(id){ setFlujo(id, 'llego'); }
-// PASO 3 - Lo tengo: aparece En camino
 window.marcarLoTengo=function(id){ setFlujo(id, 'lotengo'); }
-// PASO 4 - En camino: mapa Repartidor -> Cliente
-window.marcarEnCamino=function(id){
-  setFlujo(id, 'encamino');
+window.irAEntregar=function(id){
+  setFlujo(id, 'entregando');
   abrirMapaACliente(id);
   try{ dbRepartidor.ref('pedidos_en_camino/'+id).update({estado:'en_camino', estadoRepartidor:'en_camino', actualizadoEn: Date.now()}); dbPedidos.ref('pedidos/'+id).update({estado:'en_camino', estadoCliente:'en_camino', estadoRepartidor:'en_camino'}); }catch(e){}
 }
+// Compatibilidad con nombres viejos
+window.iniciarRecorrido=function(id){ aceptarPedido(id); }
+window.marcarLlegue=function(id){ setFlujo(id, 'aceptado'); }
+window.marcarEnCamino=function(id){ irAEntregar(id); }
 function mostrarConfirm(tipo, onConfirm){
   const overlay=document.getElementById('overlayConfirm');
   const card=document.getElementById('cardConfirm');
@@ -503,36 +543,31 @@ function render(){
     const dirMostrar = dirEntrega || 'Sin dirección - Revisar con cliente';
     const latEntrega = cliente.lat || p.lat || '';
     const lngEntrega = cliente.lng || p.lng || '';
-    const hace = timeAgo(getTiempoLlegada(p));
+    const tsLlegada = getTiempoLlegada(p);
     const esNuevo = nuevos.has(p.firebaseId);
     const flujo = getFlujo(p.firebaseId);
-    // Mapa chiquito: si está en encamino muestra cliente, si no muestra restaurante
     let mapaSrc = '';
-    if(flujo === 'encamino'){
+    if(flujo === 'entregando' || flujo === 'lotengo'){
       mapaSrc = (latEntrega && lngEntrega) ? 'https://www.google.com/maps?q='+latEntrega+','+lngEntrega+'&z=16&output=embed' : (dirEntrega ? 'https://www.google.com/maps?q='+encodeURIComponent(dirEntrega+', Dolores Hidalgo')+'&z=16&output=embed' : 'https://www.google.com/maps?q=Dolores+Hidalgo&z=13&output=embed');
     } else {
       mapaSrc = 'https://www.google.com/maps?q=Santillos+Dolores+Hidalgo&z=15&output=embed';
     }
     let cuerpo = '';
+    let infoCliente = `<div class="client-box"><div class="client-icon"><i class="fa-solid fa-user"></i></div><div class="client-info"><small>Cliente</small><b>${nombre}</b><span><i class="fa-solid fa-phone"></i> ${tel}</span></div><button class="btn-call" onclick="window.open('tel:${tel}')"><i class="fa-solid fa-phone"></i></button></div><div class="addr-box"><i class="fa-solid fa-location-dot addr-icon"></i><div class="addr-text"><span class="addr-label">Dirección de entrega</span><p>${dirMostrar}</p>${refEntrega?`<p class="ref">Referencia: ${refEntrega}</p>`:''}</div></div>`;
     if(flujo === 'inicial'){
-      cuerpo = `<div class="mapa-mini" onclick="abrirMapaGrande('${p.firebaseId}')"><iframe src="${mapaSrc}" loading="lazy"></iframe></div><button class="btn-iniciar" onclick="iniciarRecorrido('${p.firebaseId}')"><i class="fa-solid fa-play"></i> Iniciar recorrido</button><p style="font-size:10px;color:#888;text-align:center">Toca el mapa para abrirlo en grande - Ruta al restaurante</p>`;
+      cuerpo = `<div class="mapa-wrap"><div class="mapa-mini" onclick="abrirMapaGrande('${p.firebaseId}')"><iframe src="${mapaSrc}" loading="lazy"></iframe></div><div class="mapa-acciones"><button class="btn btn-green" onclick="aceptarPedido('${p.firebaseId}')"><i class="fa-solid fa-check"></i> Aceptar</button><button class="btn btn-red" onclick="abrirMotivos('${p.firebaseId}')"><i class="fa-solid fa-ban"></i> Cancelar</button></div></div><p style="font-size:10px;color:#888;text-align:center">Te llegó un pedido nuevo - Acepta para ver la ruta al restaurante</p>${infoCliente}`;
+    } else if(flujo === 'aceptado'){
+      cuerpo = `<div class="mapa-wrap"><div class="mapa-mini" onclick="abrirMapaGrande('${p.firebaseId}')"><iframe src="${mapaSrc}" loading="lazy"></iframe></div><div class="mapa-acciones actions-3"><button class="btn btn-yellow" onclick="irARecoger('${p.firebaseId}')"><i class="fa-solid fa-motorcycle"></i> Ir a recoger</button><button class="btn btn-outline" onclick="verDetalles('${p.firebaseId}')"><i class="fa-solid fa-list"></i> Detalles</button><button class="btn btn-green" onclick="marcarLoTengo('${p.firebaseId}')"><i class="fa-solid fa-hand"></i> Lo tengo</button></div></div><p style="font-size:10px;color:#888;text-align:center">Vas al restaurante - Toca el mapa para ver la ruta completa en GPS</p>`;
     } else if(flujo === 'recogiendo'){
-      cuerpo = `<div class="mapa-mini" onclick="abrirMapaGrande('${p.firebaseId}')"><iframe src="${mapaSrc}" loading="lazy"></iframe></div><button class="btn-llegue" onclick="marcarLlegue('${p.firebaseId}')"><i class="fa-solid fa-location-dot"></i> Llegué</button><p style="font-size:10px;color:#888;text-align:center">Vas al restaurante - Toca el mapa para ver la ruta completa</p>`;
-    } else if(flujo === 'llego'){
-      cuerpo = `<button class="btn-lotengo" onclick="marcarLoTengo('${p.firebaseId}')"><i class="fa-solid fa-hand"></i> Lo tengo</button><p style="font-size:11px;color:#666;text-align:center">Ya tienes el pedido en tus manos</p>`;
+      cuerpo = `<div class="mapa-wrap"><div class="mapa-mini" onclick="abrirMapaGrande('${p.firebaseId}')"><iframe src="${mapaSrc}" loading="lazy"></iframe></div><div class="mapa-acciones actions-3"><button class="btn btn-yellow btn-accion-activo" onclick="irARecoger('${p.firebaseId}')"><i class="fa-solid fa-motorcycle"></i> Ir a recoger ✓</button><button class="btn btn-outline btn-accion-pendiente" onclick="verDetalles('${p.firebaseId}')"><i class="fa-solid fa-list"></i> Detalles</button><button class="btn btn-green btn-accion-pendiente" onclick="marcarLoTengo('${p.firebaseId}')"><i class="fa-solid fa-hand"></i> Lo tengo</button></div></div><p style="font-size:10px;color:#888;text-align:center">En camino al restaurante - Ruta en GPS desde tu ubicación</p>`;
     } else if(flujo === 'lotengo'){
-      cuerpo = `<button class="btn-encamino" onclick="marcarEnCamino('${p.firebaseId}')"><i class="fa-solid fa-motorcycle"></i> En camino</button><p style="font-size:11px;color:#666;text-align:center">Ahora te muestro la ruta al cliente</p>`;
-    } else if(flujo === 'encamino'){
-      cuerpo = `
-        <div class="mapa-mini" onclick="abrirMapaGrande('${p.firebaseId}')"><iframe src="${mapaSrc}" loading="lazy"></iframe></div>
-        <div class="actions"><button class="btn btn-green" onclick="cambiarEstado('${p.firebaseId}','entregado')"><i class="fa-solid fa-check"></i> Entregado</button><button class="btn btn-outline" onclick="cambiarEstado('${p.firebaseId}','cancelado')"><i class="fa-solid fa-ban"></i> Cancelar</button></div>
-        <div class="client-box"><div class="client-icon"><i class="fa-solid fa-user"></i></div><div class="client-info"><small>Cliente</small><b>${nombre}</b><span><i class="fa-solid fa-phone"></i> ${tel}</span></div><button class="btn-call" onclick="window.open('tel:${tel}')"><i class="fa-solid fa-phone"></i></button></div>
-        <div class="addr-box"><i class="fa-solid fa-location-dot addr-icon"></i><div class="addr-text"><span class="addr-label">Dirección de entrega</span><p>${dirMostrar}</p>${refEntrega?`<p class="ref">Referencia: ${refEntrega}</p>`:''}</div></div>
-        <p style="font-size:10px;color:#888;text-align:center">Toca el mapa para abrir la ruta completa al cliente</p>
-      `;
+      cuerpo = `<div class="mapa-wrap"><div class="mapa-mini" onclick="abrirMapaGrande('${p.firebaseId}')"><iframe src="${mapaSrc}" loading="lazy"></iframe></div><div class="mapa-acciones actions-4"><button class="btn btn-yellow" onclick="irAEntregar('${p.firebaseId}')"><i class="fa-solid fa-motorcycle"></i> Ir a entregar</button><button class="btn btn-outline" onclick="verDetalles('${p.firebaseId}')"><i class="fa-solid fa-list"></i> Detalles</button><button class="btn btn-green" onclick="cambiarEstado('${p.firebaseId}','entregado')"><i class="fa-solid fa-check"></i> Entregado</button><button class="btn btn-red" onclick="abrirMotivos('${p.firebaseId}')"><i class="fa-solid fa-ban"></i> Cancelar</button></div></div><p style="font-size:11px;color:#666;text-align:center">Ya tienes el pedido - Dale Ir a entregar para ver la ruta al cliente</p>${infoCliente}`;
+    } else if(flujo === 'entregando'){
+      cuerpo = `<div class="mapa-wrap"><div class="mapa-mini" onclick="abrirMapaGrande('${p.firebaseId}')"><iframe src="${mapaSrc}" loading="lazy"></iframe></div><div class="mapa-acciones actions-4"><button class="btn btn-yellow btn-accion-activo" onclick="irAEntregar('${p.firebaseId}')"><i class="fa-solid fa-motorcycle"></i> Ir a entregar ✓</button><button class="btn btn-outline" onclick="verDetalles('${p.firebaseId}')"><i class="fa-solid fa-list"></i> Detalles</button><button class="btn btn-green" onclick="cambiarEstado('${p.firebaseId}','entregado')"><i class="fa-solid fa-check"></i> Entregado</button><button class="btn btn-red" onclick="abrirMotivos('${p.firebaseId}')"><i class="fa-solid fa-ban"></i> Cancelar</button></div></div>${infoCliente}<p style="font-size:10px;color:#888;text-align:center">Toca el mapa para abrir la ruta completa al cliente</p>`;
     }
-    return `<div class="card ${esNuevo?'nuevo':''}"><div class="card-head"><div class="pedido-badge">Pedido #${idShort}</div><div class="meta-head"><span><i class="fa-regular fa-clock"></i> ${hace}</span></div></div><div class="card-body">${cuerpo}</div></div>`;
+    return `<div class="card ${esNuevo?'nuevo':''}"><div class="card-head"><div class="pedido-badge">Pedido #${idShort}</div><div class="meta-head"><span class="tiempo-vivo" data-ts="${tsLlegada}">⏱ ${textoTiempoVivo(tsLlegada)}</span></div></div><div class="card-body">${cuerpo}</div></div>`;
   }).join('');
+  actualizarTiemposVivos();
 }
 window.cambiarEstado=function(id, estado){
   if(estado==='cancelado'){ abrirMotivos(id); return; }
@@ -553,7 +588,7 @@ window.cambiarEstado=function(id, estado){
         mostrarToast('entregado');
       }catch(e){ console.error(e); cache=cacheBackup; render(); alert('Error guardando en historial: '+e.message); }
     }else if(estado==='en_camino'){
-      marcarEnCamino(id);
+      irAEntregar(id);
     }
   });
 }

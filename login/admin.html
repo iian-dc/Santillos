@@ -297,21 +297,23 @@ function renderPedidos(){
     </div>`;
   }).join('');
 }
-// CORREGIDO - ENLACE ADMIN -> REPARTIDOR
+// CORREGIDO - ENLACE ADMIN -> REPARTIDOR: ahora sí guarda la dirección real resuelta del GPS
 async function enviarARepartidor(pedido){
   try{
-    // NO usa obtenerDireccionMostrar() para que no dependa del GPS / caché
-    // Dirección directa de los campos del pedido
     let dirGPS = (pedido.direccionOriginal || pedido.cliente?.direccionOriginal || pedido.cliente?.direccion || pedido.direccion || '').trim();
-    // Si todavía está en "Buscando..." lo dejamos vacío, repartidor igual recibe lat/lng
-    if(dirGPS==='Buscando dirección...' || dirGPS.startsWith('Buscando')) dirGPS = (pedido.cliente?.direccion || pedido.direccion || '').trim();
+    if(dirGPS==='Buscando dirección...' || dirGPS.startsWith('Buscando')) dirGPS = '';
+    // ESTO ES LO QUE FALTABA: si está vacía, resuélvela del lat/lng como hace admin en pantalla
+    if(!dirGPS){
+      let dirResuelta = await obtenerDireccionPedido(pedido);
+      if(dirResuelta && dirResuelta!=='Sin dirección' && !dirResuelta.startsWith('Buscando')) dirGPS = dirResuelta.trim();
+    }
     let dirCorr = (pedido.direccionCorregida || pedido.cliente?.direccionCorregida || '').trim();
+    let direccionFinal = dirCorr || dirGPS;
     let nombre = pedido.cliente?.nombre || pedido.nombre || '';
     let telefono = pedido.cliente?.telefono || pedido.telefono || '';
     let refTxt = pedido.cliente?.referencia || pedido.referencia || '';
     let lat = pedido.cliente?.lat || pedido.lat || null;
     let lng = pedido.cliente?.lng || pedido.lng || null;
-    // Si no hay lat en el pedido, busca en ubicaciones por IP
     if((!lat || !lng) && pedido.ip && ubicacionesCache[pedido.ip]){ lat = ubicacionesCache[pedido.ip].lat; lng = ubicacionesCache[pedido.ip].lng; }
     if((!lat || !lng) && ubicacionesCache['_ultima']){ lat = ubicacionesCache['_ultima'].lat; lng = ubicacionesCache['_ultima'].lng; }
 
@@ -319,10 +321,10 @@ async function enviarARepartidor(pedido){
       id: pedido.id,
       numero: pedido.numero || `ST-${String(pedido.correlativo||0).padStart(4,'0')}`,
       correlativo: pedido.correlativo||0,
-      cliente: { nombre: nombre, telefono: telefono, direccion: dirGPS, referencia: refTxt, lat: lat, lng: lng },
+      cliente: { nombre: nombre, telefono: telefono, direccion: direccionFinal, direccionOriginal: dirGPS, direccionCorregida: dirCorr, referencia: refTxt, lat: lat, lng: lng },
       nombre: nombre,
       telefono: telefono,
-      direccion: dirGPS,
+      direccion: direccionFinal,
       direccionOriginal: dirGPS,
       direccionCorregida: dirCorr,
       referencia: refTxt,

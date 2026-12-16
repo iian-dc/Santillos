@@ -151,6 +151,7 @@ let idsVistos=new Set(); let primerCarga=true; let nuevosIds=new Set();
 let ubicacionesCache={}; let direccionesCache={}; let repartidorCache={};
 function obtenerInicioPedido(p){if(p.timestamp)return new Date(p.timestamp);if(p.creadoEn)return new Date(p.creadoEn);if(p.fechaISO)return new Date(p.fechaISO);if(p.fecha)return new Date(p.fecha);return new Date();}
 function calcularMinutos(p){const ini=obtenerInicioPedido(p);return Math.max(0,Math.floor((new Date()-ini)/60000));}
+function calcularTiempoPedido(p){const ini=obtenerInicioPedido(p);let totalSeg=Math.max(0,Math.floor((new Date()-ini)/1000));let horas=Math.floor(totalSeg/3600);let minutos=Math.floor((totalSeg%3600)/60);let segundos=totalSeg%60;let texto='';if(horas>0)texto+=horas+' h ';texto+=String(minutos).padStart(2,'0')+' min '+String(segundos).padStart(2,'0')+' s';return {minutosTotales:Math.floor(totalSeg/60),texto:texto};}
 function estadoIP(ip){if(!ip)return 'sin_ip';const k=ip.replace(/\./g,'_');return ipsBloqueadasCache[k]?'bloqueada':'activa';}
 onValue(ref(dbUbi,'ubicaciones'),snap=>{
   let val=snap.val()||{}; ubicacionesCache={};
@@ -264,7 +265,8 @@ function renderPedidos(){
   const cont=document.getElementById('listaPedidosActivos');
   if(pedidosCache.length===0){cont.innerHTML='<div class="card" style="text-align:center;color:#999;padding:24px;font-size:12px"><i class="fa-solid fa-inbox"></i><br>No hay pedidos activos</div>';return;}
   cont.innerHTML=pedidosCache.map((p)=>{
-    const minutos=calcularMinutos(p);
+    const tiempo=calcularTiempoPedido(p);
+    const minutos=tiempo.minutosTotales;
     let cronoClass='verde';if(minutos>=40)cronoClass='rojo';else if(minutos>=20)cronoClass='amarillo';
     const numeroPedido = p.numero? p.numero : `ST-${String(p.correlativo||0).padStart(4,'0')}`;
     const nombre=p.cliente?.nombre||p.nombre||'Sin nombre';
@@ -281,7 +283,7 @@ function renderPedidos(){
       <div class="pedido-top">
         <div class="pedido-id-pill"><i class="fa-solid fa-hashtag"></i> ${numeroPedido}</div>
         <div class="pedido-top-meta"><span><i class="fa-regular fa-calendar"></i> ${fechaMostrar}</span><span><i class="fa-regular fa-clock"></i> ${horaMostrar}</span></div>
-        <div class="crono-pill ${cronoClass}"><i class="fa-solid fa-stopwatch"></i> ${minutos} min</div>
+        <div class="crono-pill ${cronoClass}"><i class="fa-solid fa-stopwatch"></i> ${tiempo.texto}</div>
       </div>
       <div class="pedido-middle">
         <div class="col"><button class="arrow-btn" onclick="abrirCliente('${p.id}')"><i class="fa-solid fa-chevron-right"></i></button><div class="col-name"><i class="fa-solid fa-user"></i> ${nombre}</div><div class="col-sub"><i class="fa-solid fa-phone"></i> ${telefono}</div><div class="col-sub"><i class="fa-solid fa-location-dot"></i> ${direccion}</div>${corrHtml}</div>
@@ -387,7 +389,7 @@ onValue(query(ref(db,'pedidos'), limitToLast(100)), (snap)=>{
   idsVistos=new Set(activas.map(p=>p.id)); primerCarga=false; pedidosCache=activas;
   document.getElementById('countVivo').style.display=activas.length>0?'inline-block':'none'; document.getElementById('countVivo').innerText=activas.length; renderPedidos();
 });
-setInterval(renderPedidos, 60000);
+setInterval(renderPedidos, 1000);
 </script>
 </body>
 </html>
